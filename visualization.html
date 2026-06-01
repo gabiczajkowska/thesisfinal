@@ -1,0 +1,2068 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>BCS Curriculum Planner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   SHARED CSS VARIABLES
+   ============================================================ */
+:root {
+  --bg:          #faf9f7;
+  --panel:       #ffffff;
+  --ink:         #1a1a1a;
+  --ink-soft:    #5a5a5a;
+  --ink-faint:   #9a9a9a;
+  --border:      #e5e3df;
+  --border-soft: #efedea;
+
+  --col-required:     #1a4d7a;
+  --col-recommended:  #5b8c5a;
+  --col-one-of:       #b7791f;
+  --col-incompatible: #c53030;
+  --col-accent:       #1a1a1a;
+  --col-warn:         #d97706;
+
+  --sticky-shadow: 0 4px 12px -8px rgba(0,0,0,0.18);
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  margin: 0; padding: 0;
+  font-family: 'IBM Plex Sans', system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior: none;
+}
+
+/* ============================================================
+   LAYOUT SWITCHER — body.is-mobile shows mobile tree, hides desktop
+   ============================================================ */
+body.is-mobile  { background: #eaeaea; display: flex; justify-content: center; min-height: 100vh; }
+body.is-mobile .desktop-root { display: none !important; }
+body.is-mobile .mobile-root  { display: flex; }
+body:not(.is-mobile) .mobile-root  { display: none !important; }
+body:not(.is-mobile) .desktop-root { display: block; }
+body.sheet-open { overflow: hidden; }
+
+/* ============================================================
+   SHARED: METRIC CHIPS
+   ============================================================ */
+.metric-row { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.metric-chip {
+  display: inline-flex; align-items: center; gap: 3px;
+  font-size: 10px; padding: 2px 7px; border-radius: 999px;
+  background: var(--bg); color: var(--ink-soft);
+  border: 1px solid var(--border-soft);
+  line-height: 1.25;
+  font-family: 'IBM Plex Mono', monospace; font-weight: 500; white-space: nowrap;
+}
+.metric-chip.req       { background: rgba(26,77,122,0.07);  color: var(--col-required);     border-color: rgba(26,77,122,0.18); }
+.metric-chip.unlocks   { background: rgba(91,140,90,0.07);  color: var(--col-recommended);  border-color: rgba(91,140,90,0.20); }
+.metric-chip.incompat  { background: rgba(197,48,48,0.06);  color: var(--col-incompatible); border-color: rgba(197,48,48,0.20); }
+.metric-chip.conflict  { background: rgba(197,48,48,0.06);  color: var(--col-incompatible); border-color: rgba(197,48,48,0.20); }
+.metric-chip.would-conflict { background: rgba(217,119,6,0.08); color: #a85a05; border-color: rgba(217,119,6,0.28); }
+.metric-chip.missing-req    { background: rgba(217,119,6,0.08); color: #a85a05; border-color: rgba(217,119,6,0.28); }
+.metric-chip.assigned  { background: rgba(91,140,90,0.10); color: var(--col-recommended); border-color: rgba(91,140,90,0.22); }
+
+/* ============================================================
+   MOBILE LAYOUT
+   ============================================================ */
+.mobile-root {
+  width: 100%; max-width: 430px;
+  flex-direction: column;
+  background: var(--bg);
+  min-height: 100vh;
+  position: relative;
+  box-shadow: 0 0 30px rgba(0,0,0,0.06);
+}
+
+/* MOBILE HEADER */
+.m-app-header {
+  position: sticky; top: 0; z-index: 10;
+  background: rgba(250,249,247,0.96);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--border);
+  padding: 12px 16px 0;
+}
+.m-app-title { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; margin: 0 0 8px; line-height: 1.2; }
+.m-summary-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
+.m-stat {
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: 6px; padding: 5px 8px; text-align: center;
+  transition: background 0.15s, border-color 0.15s;
+}
+.m-stat-num { font-size: 16px; font-weight: 600; line-height: 1; letter-spacing: -0.02em; }
+.m-stat-num .stat-sub { font-size: 11px; font-weight: 400; color: var(--ink-faint); margin-left: 2px; }
+.m-stat-label { font-size: 9px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-faint); margin-top: 2px; }
+.m-stat.warn { background: #fef6f6; border-color: #ecc2c2; }
+.m-stat.warn .m-stat-num { color: var(--col-incompatible); }
+.m-stat.ok   { background: #f4faf4; border-color: #c8dec8; }
+.m-stat.ok   .m-stat-num { color: var(--col-recommended); }
+
+/* MOBILE TAB BAR */
+.m-tab-bar {
+  display: flex; gap: 2px;
+  border-bottom: 1px solid var(--border);
+  margin: 0 -16px; padding: 0 12px;
+}
+.tab-btn {
+  font-family: inherit; font-size: 13px; font-weight: 500;
+  padding: 10px 14px; cursor: pointer;
+  background: transparent; border: none; color: var(--ink-soft);
+  border-bottom: 2px solid transparent; margin-bottom: -1px;
+  transition: color 0.1s, border-color 0.1s; flex: 1;
+}
+.tab-btn:active { color: var(--ink); }
+.tab-btn.active { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
+
+/* MOBILE LEGEND IN HEADER */
+.m-top-legend { padding: 10px 0 2px; border-top: 1px solid var(--border-soft); }
+.m-legend-group { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+.m-legend-title { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-faint); margin-right: 4px; }
+.m-legend-item { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--ink-soft); }
+.m-legend-color { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+
+/* MOBILE BANNER */
+.m-banner {
+  margin: 8px 16px 0; padding: 10px 12px;
+  background: #fff8e6; border: 1px solid #f0d68c;
+  border-radius: 6px; color: #6b5410; font-size: 12px; line-height: 1.4;
+}
+.m-banner code { font-family: 'IBM Plex Mono', monospace; font-size: 11px; background: rgba(0,0,0,0.06); padding: 1px 5px; border-radius: 3px; }
+
+/* MOBILE TAB SECTIONS */
+.m-tab-section { display: none; flex: 1; }
+.m-tab-section.active { display: block; }
+
+/* MOBILE PLANNER */
+.m-planner-main { padding: 12px 16px 80px; }
+.m-year-block { margin-bottom: 22px; }
+.m-year-head {
+  font-size: 12px; font-weight: 1000; text-transform: uppercase; letter-spacing: 0.08em;
+  color: var(--ink-soft); margin: 0 0 8px; display: flex; align-items: center; gap: 8px;
+}
+.m-year-head::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+.m-quarter-block { margin-bottom: 12px; }
+.m-quarter-head {
+  font-size: 11px; font-weight: 1000; text-transform: uppercase; letter-spacing: 0.08em;
+  color: var(--ink-faint); margin: 0 0 6px; padding-left: 2px;
+}
+.m-course-stack { display: flex; flex-direction: column; gap: 6px; }
+
+/* MOBILE CARD */
+.m-card {
+  background: color-mix(in srgb, var(--card-color) 4%, white);
+  border-radius: 8px; border: 1px solid var(--border-soft);
+  padding: 10px 12px 10px 16px; position: relative;
+  display: grid; grid-template-columns: 1fr auto;
+  gap: 4px 8px; cursor: pointer;
+  transition: transform 0.08s, background 0.08s;
+  user-select: none; min-height: 56px;
+}
+.m-card:active { transform: scale(0.985); background: var(--bg); }
+.m-card::before {
+  content: ''; position: absolute;
+  left: 0; top: 8px; bottom: 8px;
+  width: 4px; border-radius: 0 3px 3px 0;
+  background: var(--card-color, var(--ink-faint));
+}
+.m-card-code { font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 600; color: var(--ink-soft); letter-spacing: 0.02em; }
+.m-card-ects { font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--ink-faint); align-self: start; }
+.m-card-name { font-size: 14px; font-weight: 500; line-height: 1.3; grid-column: 1 / -1; }
+.m-card-line { font-size: 10px; color: var(--ink-faint); grid-column: 1 / -1; margin-top: -2px; }
+.m-card .metric-row { grid-column: 1 / -1; }
+.m-card.empty {
+  background: transparent; border: 1.5px dashed var(--ink-faint);
+  min-height: 64px; display: flex; flex-direction: column;
+  justify-content: center; align-items: flex-start; padding: 10px 14px;
+}
+.m-card.empty::before { display: none; }
+.m-card.empty .empty-title { font-size: 14px; font-weight: 500; color: var(--ink-soft); }
+.m-card.empty .empty-meta { font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--ink-faint); margin-top: 2px; }
+.m-card-tag { font-size: 9px; text-transform: uppercase; letter-spacing: 0.08em; background: var(--col-recommended); color: #fff; padding: 2px 6px; border-radius: 3px; font-weight: 600; align-self: center; }
+.m-card-warn {
+  position: absolute; top: 8px; right: 10px;
+  width: 18px; height: 18px; background: var(--col-warn); color: #fff;
+  border-radius: 50%; font-size: 11px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center; pointer-events: none;
+}
+.m-card.has-warn .m-card-ects { margin-right: 22px; }
+
+/* MOBILE EXPLORER */
+.m-exp-screen { display: none; }
+.m-exp-screen.active { display: block; }
+.m-filters { background: var(--panel); border-bottom: 1px solid var(--border); padding: 10px 16px 12px; }
+.m-filter-row { display: flex; align-items: flex-start; gap: 8px; margin-top: 8px; }
+.m-filter-row:first-child { margin-top: 0; }
+.m-filter-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-faint); width: 52px; padding-top: 5px; flex-shrink: 0; }
+.m-filter-chips { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
+.chip {
+  font-size: 11px; padding: 4px 9px; border-radius: 999px;
+  background: var(--bg); border: 1px solid var(--border);
+  color: var(--ink-soft); cursor: pointer; user-select: none;
+  transition: all 0.1s; min-height: 26px; display: inline-flex; align-items: center;
+}
+.chip:active { transform: scale(0.96); }
+.chip.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+.toggle-chip { background: var(--panel); border-color: var(--border); padding-left: 7px; gap: 6px; }
+.toggle-chip .toggle-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--border); border: 1px solid var(--border); transition: all 0.12s; flex-shrink: 0; }
+.toggle-chip.active { background: #f4faf4; border-color: #c8dec8; color: #2f5f30; }
+.toggle-chip.active .toggle-dot { background: var(--col-recommended); border-color: var(--col-recommended); box-shadow: inset 0 0 0 2px #fff; }
+.m-search-input {
+  width: 100%; border: 1px solid var(--border); background: var(--bg);
+  border-radius: 8px; padding: 10px 12px; font-family: inherit;
+  font-size: 13px; color: var(--ink); outline: none;
+}
+.m-search-input:focus { border-color: var(--ink-faint); background: #fff; }
+.m-results-bar { padding: 10px 16px 6px; font-size: 11px; color: var(--ink-faint); display: flex; justify-content: space-between; align-items: center; }
+.m-exp-course-list { padding: 4px 16px 80px; display: flex; flex-direction: column; gap: 6px; }
+.m-exp-card {
+  background: var(--panel); border-radius: 8px;
+  border: 1px solid var(--border-soft);
+  padding: 10px 30px 10px 16px; position: relative;
+  cursor: pointer; transition: transform 0.08s, background 0.08s; user-select: none;
+}
+.m-exp-card:active { transform: scale(0.985); background: var(--bg); }
+.m-exp-card::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 4px; border-radius: 0 3px 3px 0; background: var(--card-color, var(--ink-faint)); }
+.m-exp-card::after { content: '›'; position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 18px; color: var(--ink-faint); line-height: 1; }
+.m-exp-card .ec-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.m-exp-card .ec-code { font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 600; color: var(--ink-soft); }
+.m-exp-card .ec-meta { font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--ink-faint); }
+.m-exp-card .ec-name { font-size: 13px; font-weight: 500; line-height: 1.3; margin-top: 2px; }
+.m-exp-card .ec-line { font-size: 10px; color: var(--ink-faint); margin-top: 1px; }
+.m-empty-list { padding: 30px 16px; text-align: center; color: var(--ink-faint); font-size: 13px; font-style: italic; }
+
+/* MOBILE DETAIL SCREEN */
+.m-detail-header {
+  background: var(--panel); border-bottom: 1px solid var(--border);
+  padding: 10px 16px; display: flex; align-items: center; gap: 10px;
+}
+.m-back-btn {
+  background: var(--bg); border: 1px solid var(--border);
+  width: 32px; height: 32px; border-radius: 8px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--ink-soft); font-size: 16px; padding: 0; flex-shrink: 0;
+}
+.m-back-btn:active { background: var(--border); }
+.m-detail-header-title { font-size: 13px; font-weight: 500; color: var(--ink-soft); }
+.m-detail-body { padding: 14px 16px 80px; }
+.m-selected-card {
+  border-radius: 10px; padding: 16px 18px; color: #fff;
+  background: var(--card-color, var(--ink));
+  box-shadow: 0 4px 16px rgba(0,0,0,0.10); margin-bottom: 22px;
+}
+.m-selected-code { font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 600; color: rgba(255,255,255,0.82); letter-spacing: 0.02em; }
+.m-selected-name { font-size: 19px; font-weight: 600; line-height: 1.2; margin: 3px 0 8px; letter-spacing: -0.005em; }
+.m-selected-meta { display: flex; flex-wrap: wrap; gap: 4px 6px; font-size: 11px; }
+.m-selected-meta .chip-light { background: rgba(255,255,255,0.18); padding: 2px 8px; border-radius: 999px; color: #fff; }
+.m-detail-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: -10px 0 22px; }
+.m-detail-stat { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 10px 8px; text-align: center; }
+.m-detail-stat .ds-num { font-size: 18px; font-weight: 600; letter-spacing: -0.02em; line-height: 1; }
+.m-detail-stat .ds-label { font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-faint); margin-top: 4px; }
+.m-detail-stat.req .ds-num { color: var(--col-required); }
+.m-detail-stat.unl .ds-num { color: var(--col-recommended); }
+.m-detail-stat.inc .ds-num { color: var(--col-incompatible); }
+.m-detail-section { margin-bottom: 18px; }
+.m-detail-section-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.m-detail-section-icon { width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: #fff; flex-shrink: 0; }
+.m-detail-section-icon.requires    { background: var(--col-required); }
+.m-detail-section-icon.unlocks     { background: var(--col-recommended); }
+.m-detail-section-icon.incompat    { background: var(--col-incompatible); }
+.m-detail-section-icon.recommended { background: var(--col-recommended); opacity: 0.7; }
+.m-detail-section-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; color: var(--ink); }
+.m-detail-section-count { font-size: 11px; color: var(--ink-faint); margin-left: auto; font-family: 'IBM Plex Mono', monospace; }
+.m-detail-section-sub { font-size: 12px; color: var(--ink-soft); margin: -4px 0 10px; padding-left: 30px; line-height: 1.4; }
+.m-detail-cards { display: flex; flex-direction: column; gap: 6px; }
+.m-chain-card {
+  background: var(--panel); border-radius: 8px; border: 1px solid var(--border-soft);
+  padding: 10px 30px 10px 16px; position: relative;
+  cursor: pointer; transition: transform 0.08s, background 0.08s; user-select: none;
+}
+.m-chain-card:active { transform: scale(0.985); background: var(--bg); }
+.m-chain-card::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 4px; border-radius: 0 3px 3px 0; background: var(--card-color, var(--ink-faint)); }
+.m-chain-card::after { content: '›'; position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 18px; color: var(--ink-faint); line-height: 1; }
+.m-chain-card .cc-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.m-chain-card .cc-code { font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 600; color: var(--ink-soft); }
+.m-chain-card .cc-meta { font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--ink-faint); }
+.m-chain-card .cc-name { font-size: 13px; font-weight: 500; line-height: 1.3; margin-top: 2px; }
+.m-chain-card .cc-line { font-size: 10px; color: var(--ink-faint); margin-top: 1px; }
+.m-chain-card.absent { border-style: dashed; background: var(--bg); cursor: default; }
+.m-chain-card.absent::after { display: none; }
+.m-chain-card.absent .cc-name { color: var(--ink-faint); font-style: italic; }
+.m-section-empty { font-size: 12px; color: var(--ink-faint); font-style: italic; padding: 8px 4px 0; }
+
+/* MOBILE BOTTOM SHEET */
+.m-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.4); opacity: 0; pointer-events: none; transition: opacity 0.18s ease; z-index: 50; }
+.m-backdrop.open { opacity: 1; pointer-events: auto; }
+.m-sheet {
+  position: fixed; bottom: 0; left: 50%;
+  transform: translateX(-50%) translateY(100%);
+  width: 100%; max-width: 430px;
+  max-height: 88vh; background: var(--panel);
+  border-radius: 16px 16px 0 0;
+  box-shadow: 0 -8px 30px rgba(0,0,0,0.18);
+  transition: transform 0.22s cubic-bezier(.18,.74,.41,1);
+  z-index: 60; display: flex; flex-direction: column;
+  overscroll-behavior: contain;
+}
+.m-sheet.open { transform: translateX(-50%) translateY(0); }
+.m-sheet-handle { width: 36px; height: 4px; background: var(--border); border-radius: 2px; margin: 8px auto 4px; flex-shrink: 0; }
+.m-sheet-head { padding: 12px 16px 10px; border-bottom: 1px solid var(--border-soft); flex-shrink: 0; display: flex; align-items: flex-start; gap: 12px; }
+.m-sheet-head-text { flex: 1; }
+.m-sheet-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-faint); margin-bottom: 2px; }
+.m-sheet-code { font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 600; color: var(--ink-soft); }
+.m-sheet-title { margin: 2px 0 0; font-size: 18px; font-weight: 600; line-height: 1.25; letter-spacing: -0.005em; }
+.m-sheet-close { background: var(--bg); border: none; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; color: var(--ink-soft); cursor: pointer; flex-shrink: 0; }
+.m-sheet-close:active { background: var(--border); }
+.m-sheet-body { flex: 1; overflow-y: auto; padding: 14px 16px 20px; -webkit-overflow-scrolling: touch; }
+.m-chip-row { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--border-soft); }
+.m-chip-meta { font-size: 11px; padding: 3px 8px; border-radius: 999px; background: var(--bg); border: 1px solid var(--border); color: var(--ink-soft); }
+.m-chip-meta.line { color: #fff; border: none; }
+.m-chip-meta.elective { background: var(--col-recommended); color: #fff; border: none; }
+.m-conflict-warning { background: #fef6f6; border: 1px solid #ecc2c2; border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; }
+.m-conflict-warning h4 { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--col-incompatible); }
+.m-conflict-warning ul { list-style: none; padding: 0; margin: 0; font-size: 13px; line-height: 1.4; }
+.m-conflict-warning li { padding: 3px 0; color: #6b1a1a; }
+.m-conflict-warning .conflict-type { font-weight: 600; color: var(--col-incompatible); }
+.m-conflict-warning code { font-family: 'IBM Plex Mono', monospace; background: rgba(197,48,48,0.1); padding: 1px 5px; border-radius: 3px; font-size: 11px; }
+.m-sheet-section { margin-bottom: 16px; }
+.m-sheet-section h3 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; margin: 0 0 8px; display: flex; align-items: center; gap: 8px; }
+.m-sheet-section h3 .section-count { margin-left: auto; font-family: 'IBM Plex Mono', monospace; font-weight: 500; color: var(--ink-faint); }
+.section-dot { width: 8px; height: 8px; border-radius: 2px; }
+.m-sheet-section ul { list-style: none; padding: 0; margin: 0; }
+.m-sheet-list-item { padding: 8px 10px; border-radius: 6px; cursor: pointer; display: grid; grid-template-columns: 64px 1fr; gap: 10px; align-items: baseline; transition: background 0.1s; border: 1px solid transparent; }
+.m-sheet-list-item:active { background: var(--bg); border-color: var(--border); }
+.m-sheet-list-item .li-code { font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 600; color: var(--ink-soft); }
+.m-sheet-list-item .li-name { font-size: 13px; line-height: 1.3; }
+.m-sheet-list-item.absent { cursor: default; color: var(--ink-faint); }
+.m-sheet-list-item.absent:active { background: transparent; border-color: transparent; }
+.m-sheet-actions { padding: 12px 16px; border-top: 1px solid var(--border-soft); flex-shrink: 0; display: flex; gap: 8px; }
+.m-btn { flex: 1; font-family: inherit; font-size: 13px; font-weight: 500; padding: 10px 14px; border-radius: 6px; cursor: pointer; border: 1px solid var(--border); background: var(--panel); color: var(--ink-soft); }
+.m-btn:active { background: var(--bg); }
+.m-btn.danger { color: var(--col-incompatible); border-color: #ecc2c2; }
+.m-btn.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+.m-picker-help { font-size: 12px; color: var(--ink-soft); margin-bottom: 12px; }
+.m-picker-list { display: flex; flex-direction: column; gap: 6px; }
+.m-picker-item {
+  padding: 10px 12px 10px 14px; border: 1px solid var(--border-soft);
+  border-radius: 6px; cursor: pointer; position: relative;
+  display: grid; grid-template-columns: 1fr auto; gap: 4px 8px;
+  transition: background 0.08s, transform 0.08s; user-select: none;
+}
+.m-picker-item:active { background: var(--bg); transform: scale(0.985); }
+.m-picker-item::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 2px 2px 0; background: var(--card-color, var(--ink-faint)); }
+.m-picker-item .pi-code { font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 600; color: var(--ink-soft); }
+.m-picker-item .pi-meta { font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--ink-faint); }
+.m-picker-item .pi-name { font-size: 13px; font-weight: 500; line-height: 1.3; grid-column: 1 / -1; }
+.m-picker-item .pi-line { font-size: 10px; color: var(--ink-faint); grid-column: 1 / -1; margin-top: -2px; }
+.m-picker-item .metric-row { grid-column: 1 / -1; margin-top: 4px; }
+.m-picker-item.assigned { opacity: 0.55; background: var(--bg); }
+.assigned-indicator { font-size: 10px; color: var(--col-recommended); grid-column: 1 / -1; font-style: italic; margin-top: 2px; }
+
+/* MOBILE LEGEND FAB */
+.m-legend-trigger {
+  position: fixed; bottom: 16px;
+  right: max(16px, calc(50vw - 199px));
+  width: 44px; height: 44px;
+  background: var(--ink); color: #fff;
+  border: none; border-radius: 50%;
+  font-size: 16px; font-weight: 600;
+  cursor: pointer; z-index: 20;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.2);
+}
+.m-legend-trigger:active { background: #000; }
+
+/* ============================================================
+   DESKTOP LAYOUT
+   ============================================================ */
+.desktop-root {
+  padding: 0 28px 64px;
+}
+.d-container { max-width: 1600px; margin: 0 auto; }
+
+.d-sticky-header {
+  position: sticky; top: 0; z-index: 50;
+  background: var(--bg); padding-top: 6px; padding-bottom: 4px;
+  margin-bottom: 6px; box-shadow: var(--sticky-shadow);
+}
+.d-header { margin-bottom: 14px; }
+.d-h1 { font-size: 17px; font-weight: 600; letter-spacing: -0.015em; margin: 0 0 3px; }
+.d-subtitle { font-size: 12px; color: var(--ink-soft); margin: 0; }
+
+/* DESKTOP LEGEND */
+.d-legend {
+  display: flex; align-items: center; gap: 18px;
+  padding: 6px 10px; margin-bottom: 0;
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: 8px; overflow-x: auto; font-size: 13px;
+}
+.d-legend-label { font-size: 11px; letter-spacing: .08em; }
+.d-legend-item { font-size: 13px; display: flex; align-items: center; gap: 6px; }
+.d-legend-section { display: flex; align-items: center; gap: 8px; }
+.d-legend-section + .d-legend-section { border-left: 1px solid var(--border); padding-left: 18px; }
+.d-legend-label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-faint); }
+.d-legend-swatch { width: 11px; height: 11px; border-radius: 3px; }
+.d-legend-line { width: 20px; height: 0; flex-shrink: 0; border-top-width: 2px; border-top-style: solid; }
+.d-legend-line.dashed { border-top-style: dashed; }
+.d-legend-incompat { width: 13px; height: 13px; border-radius: 2px; border: 2px solid var(--col-incompatible); background: repeating-linear-gradient(135deg, rgba(197,48,48,0.18) 0 3px, transparent 3px 6px); }
+.d-legend-empty { width: 13px; height: 13px; border-radius: 3px; border: 1.5px dashed var(--ink-faint); }
+.d-legend-stats { display: flex; gap: 8px; margin-left: auto; }
+.d-mini-stat { display: flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--border); border-radius: 6px; background: #fff; }
+.d-mini-value { font-size: 18px; font-weight: 700; line-height: 1; }
+.d-mini-text { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-faint); }
+.d-mini-stat.ok { color: #2e7d32; }
+
+/* DESKTOP TAB BAR */
+.d-tab-bar { display: flex; gap: 2px; border-bottom: 1px solid var(--border); }
+.d-tab-btn {
+  font-family: inherit; font-size: 13px; font-weight: 500;
+  padding: 10px 18px; cursor: pointer; background: transparent; border: none;
+  color: var(--ink-soft); border-bottom: 2px solid transparent; margin-bottom: -1px;
+  transition: color 0.1s, border-color 0.1s;
+}
+.d-tab-btn:hover { color: var(--ink); }
+.d-tab-btn.active { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
+.d-tab-section { display: none; }
+.d-tab-section.active { display: block; }
+
+/* DESKTOP WORKSPACE */
+.d-workspace { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; align-items: flex-start; }
+#d-chart-wrap { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+#d-chart-wrap svg { display: block; width: 100%; height: auto; }
+
+/* DESKTOP SIDE PANEL */
+.d-side-panel {
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: 8px; font-size: 13px;
+  position: sticky; top: 90px;
+  max-height: calc(100vh - 110px);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.d-panel-head { padding: 14px 18px 12px; border-bottom: 1px solid var(--border-soft); flex-shrink: 0; }
+.d-panel-mode-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-faint); margin-bottom: 4px; }
+.d-panel-head h2 { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.25; letter-spacing: -0.005em; }
+.d-panel-head .d-panel-sub { margin-top: 4px; font-size: 12px; color: var(--ink-soft); }
+.d-panel-body { flex: 1; overflow-y: auto; padding: 14px 18px 18px; }
+.d-panel-actions { padding: 10px 18px; border-top: 1px solid var(--border-soft); display: flex; gap: 8px; flex-shrink: 0; }
+.d-btn { font-family: inherit; font-size: 12px; font-weight: 500; padding: 7px 12px; border-radius: 4px; cursor: pointer; border: 1px solid var(--border); background: transparent; color: var(--ink-soft); transition: all 0.1s; }
+.d-btn:hover { background: var(--bg); color: var(--ink); border-color: var(--ink-faint); }
+.d-btn.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+.d-btn.primary:hover { background: #000; color: #fff; }
+
+/* DESKTOP CONFLICT WARNING */
+.d-conflict-warning { background: #fef6f6; border: 1px solid #ecc2c2; border-radius: 6px; padding: 10px 12px; margin-bottom: 14px; }
+.d-conflict-warning h4 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; margin: 0 0 6px; color: var(--col-incompatible); display: flex; align-items: center; gap: 6px; }
+.d-conflict-warning ul { list-style: none; padding: 0; margin: 0; font-size: 12px; line-height: 1.45; }
+.d-conflict-warning li { padding: 3px 0; color: #6b1a1a; }
+.d-conflict-warning .conflict-type { font-weight: 600; color: var(--col-incompatible); }
+.d-conflict-warning code { font-family: 'IBM Plex Mono', monospace; background: rgba(197,48,48,0.1); padding: 1px 5px; border-radius: 3px; font-size: 11px; }
+
+/* DESKTOP SVG ELEMENTS */
+.course-rect { cursor: pointer; transition: filter 0.15s ease, opacity 0.2s ease; }
+.course-rect:hover { filter: brightness(1.08); }
+.course-rect.empty-slot { fill: #fafafa; stroke: var(--ink-faint); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.course-rect.empty-slot:hover { fill: #f4f3f0; stroke: var(--ink); }
+.course-rect.active-slot { stroke: var(--col-accent); stroke-width: 2.5; stroke-dasharray: none; }
+.empty-slot-text { font-family: 'IBM Plex Sans', sans-serif; font-size: 13px; font-weight: 500; fill: var(--ink-faint); pointer-events: none; }
+.empty-slot-meta { font-family: 'IBM Plex Mono', monospace; font-size: 10px; fill: var(--ink-faint); pointer-events: none; }
+.course-group.dimmed .course-rect { opacity: 0.25; }
+.course-group.dimmed text { opacity: 0.35; }
+.course-code { font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 14px; fill: #ffffff; pointer-events: none; }
+.course-name { font-weight: 400; font-size: 15px; fill: rgba(255,255,255,0.92); pointer-events: none; }
+.course-ects { font-family: 'IBM Plex Mono', monospace; font-size: 10px; fill: rgba(255,255,255,0.75); pointer-events: none; }
+.remove-btn { cursor: pointer; }
+.remove-btn circle { fill: rgba(0,0,0,0.18); transition: fill 0.1s; }
+.remove-btn:hover circle { fill: rgba(0,0,0,0.5); }
+.remove-btn text { font-family: 'IBM Plex Sans', sans-serif; font-size: 11px; font-weight: 600; fill: #fff; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.selection-ring { fill: none; stroke: var(--col-accent); stroke-width: 2.5; pointer-events: none; }
+.incompat-overlay { fill: url(#incompat-hatch); stroke: var(--col-incompatible); stroke-width: 2.5; pointer-events: none; }
+.edge { fill: none; pointer-events: none; }
+.edge.required    { stroke: var(--col-required);    stroke-width: 2.2; }
+.edge.recommended { stroke: var(--col-recommended); stroke-width: 2; stroke-dasharray: 6 4; }
+.edge.one_of      { stroke: var(--col-one-of);      stroke-width: 2; stroke-dasharray: 2 4; }
+.one-of-bracket { fill: none; stroke: var(--col-one-of); stroke-width: 2; pointer-events: none; }
+.one-of-label { font-family: 'IBM Plex Sans', sans-serif; font-size: 10px; font-weight: 600; fill: var(--col-one-of); text-transform: uppercase; letter-spacing: 0.08em; pointer-events: none; }
+.axis-label { font-family: 'IBM Plex Sans', sans-serif; fill: var(--ink-soft); }
+.grid-line { stroke: var(--border-soft); stroke-width: 1; }
+.axis-line { stroke: var(--border); stroke-width: 1; }
+.warning-badge { cursor: pointer; }
+.warning-badge circle { fill: #d97706; stroke: #fff; stroke-width: 1.5; }
+.warning-badge text { font-family: 'IBM Plex Sans', sans-serif; font-size: 11px; font-weight: 700; fill: #fff; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+
+/* DESKTOP POOL */
+.d-pool-filter { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 14px; }
+.d-pool-chip { font-size: 11px; padding: 3px 9px; border-radius: 999px; background: var(--bg); border: 1px solid var(--border); color: var(--ink-soft); cursor: pointer; transition: all 0.1s; user-select: none; }
+.d-pool-chip:hover { border-color: var(--ink-faint); }
+.d-pool-chip.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+.d-pool-count { font-size: 11px; color: var(--ink-faint); margin-bottom: 10px; }
+.d-pool-list { display: flex; flex-direction: column; gap: 6px; }
+.d-pool-item { padding: 8px 10px; border-radius: 5px; cursor: pointer; border: 1px solid var(--border-soft); display: grid; grid-template-columns: 6px 1fr auto; gap: 10px; align-items: center; transition: all 0.1s; position: relative; }
+.d-pool-item:hover { border-color: var(--ink-faint); background: var(--bg); }
+.d-pool-item .pi-bar { width: 4px; min-height: 36px; border-radius: 2px; align-self: stretch; }
+.d-pool-item .pi-code { font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 600; color: var(--ink-soft); }
+.d-pool-item .pi-name { font-size: 12px; line-height: 1.3; }
+.d-pool-item .pi-meta { font-size: 10px; color: var(--ink-faint); font-family: 'IBM Plex Mono', monospace; white-space: nowrap; }
+.d-pool-item .pi-metrics { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.d-pool-item.assigned { opacity: 0.55; cursor: default; background: var(--bg); }
+.d-pool-item.assigned .assigned-mark { font-size: 10px; color: var(--col-recommended); font-style: italic; margin-left: 6px; }
+.d-pool-item.selected { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink) inset; background: var(--bg); }
+
+/* DESKTOP INSPECTOR */
+.d-panel-code { font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 600; color: var(--ink-soft); }
+.d-panel-title { font-size: 12px; font-weight: 600; line-height: 1.25; margin: 2px 0 10px; letter-spacing: -0.005em; }
+.d-panel-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--border-soft); }
+.d-meta-chip { font-size: 11px; padding: 3px 8px; border-radius: 999px; background: var(--bg); border: 1px solid var(--border); color: var(--ink-soft); }
+.d-meta-chip.line { color: #fff; border: none; }
+.d-panel-section { margin-bottom: 14px; }
+.d-panel-section h3 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; margin: 0 0 8px; display: flex; align-items: center; gap: 8px; }
+.d-panel-section ul { list-style: none; padding: 0; margin: 0; }
+.d-panel-section li { padding: 6px 8px; border-radius: 4px; cursor: pointer; transition: background 0.1s; display: flex; gap: 8px; align-items: baseline; line-height: 1.35; }
+.d-panel-section li:hover { background: var(--bg); }
+.d-panel-section li .li-code { font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 600; color: var(--ink-soft); flex-shrink: 0; min-width: 64px; }
+.d-panel-section li .li-name { font-size: 12px; }
+.d-panel-section li.absent { color: var(--ink-faint); cursor: default; }
+.d-panel-section li.absent:hover { background: transparent; }
+
+/* DESKTOP TOOLTIP */
+#d-tooltip {
+  position: absolute; pointer-events: none;
+  background: #1a1a1a; color: #fff;
+  padding: 11px 13px 12px; border-radius: 7px;
+  font-size: 12px; line-height: 1.45;
+  max-width: 320px; min-width: 220px;
+  box-shadow: 0 10px 28px rgba(0,0,0,0.22);
+  opacity: 0; transition: opacity 0.12s ease; z-index: 200;
+}
+#d-tooltip b { font-family: 'IBM Plex Mono', monospace; font-weight: 600; }
+#d-tooltip .tt-name { font-weight: 600; margin-bottom: 4px; font-size: 13px; letter-spacing: -0.005em; }
+#d-tooltip .tt-meta { color: rgba(255,255,255,0.62); font-size: 11px; margin-bottom: 2px; }
+#d-tooltip .tt-line { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 10px; margin-top: 6px; color: #fff; font-weight: 500; }
+#d-tooltip .tt-divider { height: 1px; background: rgba(255,255,255,0.12); margin: 9px -2px; }
+#d-tooltip .tt-section { margin-bottom: 7px; }
+#d-tooltip .tt-section:last-child { margin-bottom: 0; }
+#d-tooltip .tt-section-head { font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; color: rgba(255,255,255,0.55); margin-bottom: 4px; display: flex; align-items: center; gap: 6px; }
+#d-tooltip .tt-section-head .tt-dot { width: 7px; height: 7px; border-radius: 2px; display: inline-block; }
+#d-tooltip .tt-list { font-size: 11.5px; color: rgba(255,255,255,0.92); line-height: 1.45; }
+#d-tooltip .tt-item { display: block; padding: 1px 0; }
+#d-tooltip .tt-item b { color: rgba(255,255,255,0.95); font-size: 10.5px; margin-right: 4px; }
+#d-tooltip .tt-item .tt-iname { color: rgba(255,255,255,0.7); font-size: 11px; }
+#d-tooltip .tt-conflict { background: rgba(197,48,48,0.18); border: 1px solid rgba(197,48,48,0.5); padding: 7px 9px; border-radius: 5px; margin-bottom: 8px; }
+#d-tooltip .tt-conflict-head { color: #ffb4b4; font-weight: 600; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em; display: flex; align-items: center; gap: 5px; margin-bottom: 3px; }
+#d-tooltip .tt-conflict-item { font-size: 11px; color: rgba(255,255,255,0.92); padding: 1px 0; }
+#d-tooltip .tt-conflict-item b { color: #ffd0d0; font-size: 10.5px; }
+#d-tooltip .tt-hint { font-size: 10px; color: rgba(255,255,255,0.5); font-style: italic; margin-top: 8px; padding-top: 7px; border-top: 1px solid rgba(255,255,255,0.1); }
+
+/* DESKTOP ERROR MSG */
+.d-error-msg { padding: 14px 18px; margin-bottom: 16px; background: #fff8e6; border: 1px solid #f0d68c; border-radius: 8px; color: #6b5410; font-size: 13px; }
+.d-error-msg code { background: rgba(0,0,0,0.06); padding: 1px 6px; border-radius: 3px; font-family: 'IBM Plex Mono', monospace; font-size: 12px; }
+
+/* DESKTOP EXPLORER */
+.d-explorer-layout { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 16px; align-items: flex-start; }
+.d-explorer-sidebar { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; position: sticky; top: 260px; max-height: calc(100vh - 280px); display: flex; flex-direction: column; overflow: hidden; }
+.d-explorer-filters { padding: 14px 16px 8px; border-bottom: 1px solid var(--border-soft); flex-shrink: 0; }
+.d-explorer-search { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); font-family: inherit; font-size: 13px; color: var(--ink); transition: border-color 0.1s ease; }
+.d-explorer-search:focus { outline: none; border-color: var(--ink-faint); }
+.d-filter-group + .d-filter-group { margin-top: 10px; }
+.d-filter-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-faint); margin-bottom: 5px; }
+.d-filter-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.d-explorer-courses { flex: 1; overflow-y: auto; padding: 12px 16px 16px; }
+.d-explorer-main { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 20px; min-height: 400px; }
+.d-explorer-empty { display: flex; align-items: center; justify-content: center; min-height: 360px; text-align: center; color: var(--ink-faint); font-size: 14px; line-height: 1.5; }
+.d-explorer-empty .hint-icon { font-size: 28px; margin-bottom: 10px; opacity: 0.5; }
+
+/* DESKTOP CHAIN VIEW */
+.d-chain-view { display: grid; grid-template-columns: 1fr 24px 1fr 24px 1fr; gap: 0; align-items: stretch; margin-bottom: 28px; }
+.d-chain-col { display: flex; flex-direction: column; min-width: 0; }
+.d-chain-col-head { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-faint); font-weight: 600; margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px solid var(--border-soft); }
+.d-chain-col.center .d-chain-col-head { text-align: center; }
+.d-chain-arrow { display: flex; align-items: center; justify-content: center; color: var(--ink-faint); font-size: 18px; padding-top: 30px; }
+.d-chain-cards { display: flex; flex-direction: column; gap: 8px; flex: 1; }
+.d-chain-col.center .d-chain-cards { justify-content: center; align-items: stretch; padding: 0 4px; }
+.d-chain-card { background: var(--panel); border: 1px solid var(--border-soft); border-radius: 6px; padding: 10px 12px 10px 14px; cursor: pointer; position: relative; transition: all 0.1s; }
+.d-chain-card:hover { border-color: var(--ink-faint); background: var(--bg); }
+.d-chain-card::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 0 2px 2px 0; background: var(--card-color, var(--ink-faint)); }
+.d-chain-card .cc-code { font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 600; color: var(--ink-soft); }
+.d-chain-card .cc-name { font-size: 12px; font-weight: 500; margin-top: 2px; line-height: 1.3; }
+.d-chain-card .cc-line { font-size: 10px; color: var(--ink-faint); margin-top: 2px; }
+.d-chain-card.absent { background: var(--bg); cursor: default; border-style: dashed; }
+.d-chain-card.absent:hover { background: var(--bg); border-color: var(--border); }
+.d-chain-center-card { background: var(--card-color, var(--ink)); color: #fff; border: none; border-radius: 8px; padding: 14px 16px; box-shadow: 0 4px 14px rgba(0,0,0,0.08); text-align: left; }
+.d-chain-center-card .cc-code { font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 600; color: rgba(255,255,255,0.8); }
+.d-chain-center-card .cc-name { font-size: 16px; font-weight: 600; margin-top: 2px; line-height: 1.25; letter-spacing: -0.005em; }
+.d-chain-center-card .cc-meta { font-size: 11px; color: rgba(255,255,255,0.78); margin-top: 6px; }
+.d-chain-empty { font-size: 12px; color: var(--ink-faint); font-style: italic; padding: 16px 0; }
+.d-chain-col.center .d-chain-empty { text-align: center; }
+.d-incompat-block { margin-top: 10px; padding-top: 18px; border-top: 1px solid var(--border-soft); }
+.d-incompat-block h3 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; margin: 0 0 4px; color: var(--col-incompatible); display: flex; align-items: center; gap: 8px; }
+.d-incompat-sub { font-size: 12px; color: var(--ink-soft); margin: 0 0 12px; }
+.d-incompat-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+.d-incompat-empty { font-size: 12px; color: var(--ink-faint); font-style: italic; }
+</style>
+</head>
+<body>
+
+<!-- ============================================================
+     MOBILE DOM TREE
+     ============================================================ -->
+<div class="mobile-root" id="mobile-root">
+  <header class="m-app-header">
+    <h1 class="m-app-title">Bachelor of Computer Science Curriculum Planner</h1>
+    <div class="m-summary-row">
+      <div class="m-stat" id="m-stat-ects-wrap">
+        <div class="m-stat-num"><span id="m-stat-ects">0</span></div>
+        <div class="m-stat-label">ECTS</div>
+      </div>
+      <div class="m-stat" id="m-stat-electives-wrap">
+        <div class="m-stat-num"><span id="m-stat-electives">0</span></div>
+        <div class="m-stat-label">Electives left</div>
+      </div>
+      <div class="m-stat" id="m-stat-conflicts-wrap">
+        <div class="m-stat-num"><span id="m-stat-conflicts">0</span></div>
+        <div class="m-stat-label">Conflicts</div>
+      </div>
+    </div>
+    <div class="m-tab-bar">
+      <button class="tab-btn active" data-tab="m-tab-planner">Planner</button>
+      <button class="tab-btn" data-tab="m-tab-explorer">Course explorer</button>
+    </div>
+    <div class="m-top-legend">
+      <div class="m-legend-group">
+        <span class="m-legend-title">Learning line</span>
+        <div class="m-legend-item"><span class="m-legend-color" style="background:#0B3D91"></span><span>Foundations</span></div>
+        <div class="m-legend-item"><span class="m-legend-color" style="background:#1E5E22"></span><span>Algorithms &amp; Theory</span></div>
+        <div class="m-legend-item"><span class="m-legend-color" style="background:#652A8F"></span><span>Systems</span></div>
+        <div class="m-legend-item"><span class="m-legend-color" style="background:#A81B60"></span><span>Software Development</span></div>
+        <div class="m-legend-item"><span class="m-legend-color" style="background:#D35D15"></span><span>External</span></div>
+      </div>
+    </div>
+  </header>
+
+  <div id="m-banner-host"></div>
+
+  <section class="m-tab-section active" id="m-tab-planner">
+    <main class="m-planner-main" id="m-grid"></main>
+  </section>
+
+  <section class="m-tab-section" id="m-tab-explorer">
+    <div class="m-exp-screen active" id="m-exp-screen-list">
+      <div class="m-filters">
+        <div class="m-filter-row">
+          <div class="m-filter-label">Year</div>
+          <div class="m-filter-chips" id="m-filter-year"></div>
+        </div>
+        <div class="m-filter-row">
+          <div class="m-filter-label">Search</div>
+          <div class="m-filter-chips" style="flex:1">
+            <input type="text" id="m-search-input" placeholder="Search course or code..." class="m-search-input" />
+          </div>
+        </div>
+        <div class="m-filter-row">
+          <div class="m-filter-label">Quarter</div>
+          <div class="m-filter-chips" id="m-filter-quarter"></div>
+        </div>
+        <div class="m-filter-row">
+          <div class="m-filter-label">Line</div>
+          <div class="m-filter-chips" id="m-filter-line"></div>
+        </div>
+        <div class="m-filter-row">
+          <div class="m-filter-label">Show</div>
+          <div class="m-filter-chips">
+            <div class="chip toggle-chip" id="m-toggle-electives">
+              <span class="toggle-dot"></span><span>Electives</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="m-results-bar">
+        <span id="m-result-count">0 courses</span>
+        <span>Tap a course to explore</span>
+      </div>
+      <div class="m-exp-course-list" id="m-exp-course-list"></div>
+    </div>
+
+    <div class="m-exp-screen" id="m-exp-screen-detail">
+      <div class="m-detail-header">
+        <button class="m-back-btn" id="m-back-btn" aria-label="Back to list">←</button>
+        <span class="m-detail-header-title">Course details</span>
+      </div>
+      <div class="m-detail-body" id="m-detail-body"></div>
+    </div>
+  </section>
+
+  <button class="m-legend-trigger" id="m-legend-btn" aria-label="Show legend">i</button>
+</div>
+
+<div class="m-backdrop" id="m-backdrop"></div>
+<div class="m-sheet" id="m-sheet">
+  <div class="m-sheet-handle"></div>
+  <div id="m-sheet-body-host"></div>
+</div>
+
+<!-- ============================================================
+     DESKTOP DOM TREE
+     ============================================================ -->
+<div class="desktop-root">
+  <div class="d-container">
+
+    <div class="d-sticky-header">
+      <header class="d-header">
+        <h1 class="d-h1">Bachelor of Computer Science Curriculum — Planner &amp; Course Explorer</h1>
+        <p class="d-subtitle">Plan your degree and explore prerequisite chains. Hover any course for full prerequisite details.</p>
+      </header>
+
+      <div id="d-message"></div>
+
+      <div style="display:flex; align-items:center; gap:0">
+        <div class="d-legend">
+          <div class="d-legend-section">
+            <span class="d-legend-label">Learning line</span>
+            <div id="d-legend-lines" style="display:flex;flex-wrap:wrap;gap:6px 14px"></div>
+          </div>
+          <div class="d-legend-section">
+            <span class="d-legend-label">Relationship</span>
+            <div class="d-legend-item"><span class="d-legend-line" style="border-top-color:var(--col-required)"></span>required</div>
+            <div class="d-legend-item"><span class="d-legend-line dashed" style="border-top-color:var(--col-recommended)"></span>recommended</div>
+            <div class="d-legend-item"><span class="d-legend-incompat"></span>incompatible</div>
+          </div>
+          <div class="d-legend-section">
+            <span class="d-legend-label">Slot</span>
+            <div class="d-legend-item"><span class="d-legend-empty"></span>empty elective</div>
+          </div>
+        </div>
+        <div class="d-legend-stats">
+          <div class="d-mini-stat">
+            <span class="d-mini-value" id="d-legend-ects">0</span>
+            <span class="d-mini-text">ECTS</span>
+          </div>
+          <div class="d-mini-stat">
+            <span class="d-mini-value" id="d-legend-electives">0/0</span>
+            <span class="d-mini-text">Electives</span>
+          </div>
+          <div class="d-mini-stat ok" id="d-conflicts-stat">
+            <span class="d-mini-value" id="d-legend-conflicts">0</span>
+            <span class="d-mini-text">Conflicts</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="d-tab-bar" role="tablist">
+        <button class="d-tab-btn active" data-tab="d-tab-planner" role="tab">Planner</button>
+        <button class="d-tab-btn" data-tab="d-tab-explorer" role="tab">Course explorer</button>
+      </div>
+    </div>
+
+    <section class="d-tab-section active" id="d-tab-planner" role="tabpanel">
+      <div class="d-workspace">
+        <div id="d-chart-wrap"><div id="d-chart"></div></div>
+        <aside class="d-side-panel" id="d-panel"></aside>
+      </div>
+    </section>
+
+    <section class="d-tab-section" id="d-tab-explorer" role="tabpanel">
+      <div class="d-explorer-layout">
+        <aside class="d-explorer-sidebar">
+          <div class="d-explorer-filters">
+            <div class="d-filter-group">
+              <div class="d-filter-label">Search</div>
+              <input type="text" id="d-explorer-search" class="d-explorer-search" placeholder="Search by code or name...">
+            </div>
+            <div class="d-filter-group">
+              <div class="d-filter-label">Year</div>
+              <div class="d-filter-chips" id="d-filter-year"></div>
+            </div>
+            <div class="d-filter-group">
+              <div class="d-filter-label">Quarter</div>
+              <div class="d-filter-chips" id="d-filter-quarter"></div>
+            </div>
+            <div class="d-filter-group">
+              <div class="d-filter-label">Course type</div>
+              <div class="d-filter-chips" id="d-filter-type"></div>
+            </div>
+            <div class="d-filter-group">
+              <div class="d-filter-label">Learning line</div>
+              <div class="d-filter-chips" id="d-filter-line"></div>
+            </div>
+          </div>
+          <div class="d-explorer-courses">
+            <div class="d-pool-count" id="d-explorer-count">0 courses</div>
+            <div class="d-pool-list" id="d-explorer-list"></div>
+          </div>
+        </aside>
+        <main class="d-explorer-main" id="d-explorer-main"></main>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<div id="d-tooltip"></div>
+
+<script src="https://d3js.org/d3.v7.min.js"></script>
+<script>
+// ============================================================
+// BREAKPOINT & LAYOUT SWITCHER
+// ============================================================
+const BREAKPOINT = 860;
+function isMobile() { return window.innerWidth < BREAKPOINT; }
+function applyLayout() {
+  document.body.classList.toggle('is-mobile', isMobile());
+}
+applyLayout();
+window.addEventListener('resize', applyLayout);
+
+// ============================================================
+// SHARED CONFIG & CONSTANTS
+// ============================================================
+const LINE_COLORS = {
+  "Foundations":                       '#0B3D91',
+  "Algorithms & Theory of Computing":  '#1E5E22',
+  "Systems":                           '#652A8F',
+  "Software Development":              '#A81B60',
+  "External":                          '#D35D15',
+};
+const FALLBACK_PALETTE = ['#9C2C2C', '#7A5B30', '#2B5876', '#6B4226'];
+
+const DEP_META = {
+  required:     { label: "Required prerequisites", color: '#1a4d7a', dotColor: '#5a8ec2' },
+  recommended:  { label: "Recommended",            color: '#5b8c5a', dotColor: '#8ec48d' },
+  incompatible: { label: "Incompatible with",      color: '#c53030', dotColor: '#e57878' },
+  one_of:       { label: "One of",                 color: '#b7791f' },
+};
+
+const D_CONFIG = {
+  width: 1400, yearLabelWidth: 80,
+  quarterHeaderHeight: 52, courseHeight: 62,
+  coursePadding: 6, rowPadding: 14, cellPadding: 6,
+};
+
+// ============================================================
+// SAMPLE DATA
+// ============================================================
+const SAMPLE_COURSES = [
+  { id: "2WBB0",  name: "Calculus variant 2",            year: 1, quarters: [1], ects: 5, learningLine: "Foundations" },
+  { id: "2IP90",  name: "Programming",                   year: 1, quarters: [1], ects: 5, learningLine: "Software Development" },
+  { id: "2IT60",  name: "Logic and Set Theory",          year: 1, quarters: [1], ects: 5, learningLine: "Algorithms & Theory of Computing" },
+  { id: "2DRR00", name: "Linear Algebra",                year: 1, quarters: [2], ects: 5, learningLine: "Foundations" },
+  { id: "2IT80",  name: "Discrete Structures",           year: 1, quarters: [2], ects: 5, learningLine: "Algorithms & Theory of Computing" },
+  { id: "2IAB1",  name: "Foundations of Data Analytics", year: 1, quarters: [2], ects: 5, learningLine: "Foundations" },
+  { id: "2DRR10", name: "Probability and Statistics",    year: 1, quarters: [3], ects: 5, learningLine: "Foundations" },
+  { id: "2IL50",  name: "Data Structures",               year: 1, quarters: [3], ects: 5, learningLine: "Algorithms & Theory of Computing" },
+  { id: "2IC30",  name: "Computer Systems",              year: 1, quarters: [3], ects: 5, learningLine: "Systems" },
+  { id: "2IRR00", name: "Software Design",               year: 1, quarters: [4], ects: 5, learningLine: "Software Development" },
+  { id: "0LVX10", name: "ITEC Engineering Ethics",       year: 1, quarters: [4], ects: 5, learningLine: "External" },
+  { id: "2IX20",  name: "Software Specification",        year: 2, quarters: [1], ects: 5, learningLine: "Software Development" },
+  { id: "2IRR20", name: "Networks",                      year: 2, quarters: [1], ects: 5, learningLine: "Systems" },
+  { id: "ElectiveY2Q1", name: "Elective",                year: 2, quarters: [1], ects: 5, learningLine: "External" },
+  { id: "2ID50",  name: "Datamodelling and Databases",   year: 2, quarters: [2], ects: 5, learningLine: "Systems" },
+  { id: "ElectiveY2Q2", name: "Elective",                year: 2, quarters: [2], ects: 5, learningLine: "External" },
+  { id: "2ILC0",  name: "Algorithms",                    year: 2, quarters: [3], ects: 5, learningLine: "Algorithms & Theory of Computing" },
+  { id: "ElectiveY2Q3", name: "Elective",                year: 2, quarters: [3], ects: 5, learningLine: "External" },
+  { id: "ElectiveY3Q1", name: "Elective",                year: 3, quarters: [1], ects: 5, learningLine: "External" },
+  { id: "2IRR30", name: "Software Engineering Project",  year: 3, quarters: [1,2], ects: 10, learningLine: "Software Development" },
+  { id: "2IRR60", name: "Capstone Heuristic Algorithms", year: 3, quarters: [1], ects: 5, learningLine: "Algorithms & Theory of Computing" },
+  { id: "2IRR70", name: "Capstone Systems Integration",  year: 3, quarters: [1], ects: 5, learningLine: "Systems" },
+  { id: "2IRR80", name: "Capstone Software Development", year: 3, quarters: [1], ects: 5, learningLine: "Software Development" },
+  { id: "ElectiveY3Q2", name: "Elective",                year: 3, quarters: [2], ects: 5, learningLine: "External" },
+  { id: "2ICS00", name: "Bachelor Final Project",        year: 3, quarters: [3,4], ects: 10, learningLine: "All" },
+];
+const SAMPLE_DS = [
+  { CourseCode: "JBI010", CourseName: "Programming",           Year: -1, Quarter: 1, ECTS: 5, LearningLine: "Software Development" },
+  { CourseCode: "JBI026", CourseName: "Discrete Mathematics",  Year: -1, Quarter: 2, ECTS: 5, LearningLine: "Algorithms & Theory of Computing" },
+  { CourseCode: "JBI030", CourseName: "Data Mining",           Year: -1, Quarter: 1, ECTS: 5, LearningLine: "Foundations" },
+  { CourseCode: "JBM050", CourseName: "Statistical Computing", Year: -1, Quarter: 1, ECTS: 5, LearningLine: "Algorithms & Theory of Computing" },
+  { CourseCode: "JBM075", CourseName: "Linear Algebra for DS", Year: -1, Quarter: 2, ECTS: 5, LearningLine: "Software Development" },
+  { CourseCode: "JBI100", CourseName: "Visualization",         Year: -1, Quarter: 2, ECTS: 5, LearningLine: "Algorithms & Theory of Computing" },
+  { CourseCode: "JBM090", CourseName: "Machine Learning",      Year: -1, Quarter: 3, ECTS: 5, LearningLine: "Algorithms & Theory of Computing" },
+];
+const SAMPLE_DEPS = [
+  { source: "2IRR00", target: "2IP90",  dependency_type: "required" },
+  { source: "2IRR30", target: "2IRR00", dependency_type: "required" },
+  { source: "2IRR30", target: "2IT80",  dependency_type: "required" },
+  { source: "2IRR30", target: "2IL50",  dependency_type: "required" },
+  { source: "2IL50",  target: "2IT80",  dependency_type: "recommended" },
+  { source: "2IX20",  target: "2IP90",  dependency_type: "recommended" },
+  { source: "2ICS00", target: "2IRR30", dependency_type: "required" },
+  { source: "2ILC0",  target: "2IL50",  dependency_type: "required" },
+  { source: "JBI010", target: "2IP90",  dependency_type: "incompatible" },
+  { source: "JBI026", target: "2IT80",  dependency_type: "incompatible" },
+  { source: "2IRR60", target: "2IRR70", dependency_type: "incompatible" },
+  { source: "2IRR60", target: "2IRR80", dependency_type: "incompatible" },
+  { source: "2IRR70", target: "2IRR80", dependency_type: "incompatible" },
+];
+
+// ============================================================
+// HELPERS
+// ============================================================
+function escapeHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function fitText(text, maxWidth, fontPx) {
+  const maxChars = Math.floor(maxWidth / (fontPx * 0.55));
+  return text.length > maxChars ? text.slice(0, Math.max(1, maxChars - 1)) + '…' : text;
+}
+function truncate(text, max) {
+  if (!text) return '';
+  return text.length > max ? text.slice(0, max - 1) + '…' : text;
+}
+function normalizeDS(d) {
+  return { id: d.CourseCode, name: d.CourseName, year: d.Year, quarter: d.Quarter, ects: d.ECTS, learningLine: d.LearningLine, track: "Elective", isDS: true };
+}
+function isElectiveSlot(c) { return typeof c.id === 'string' && c.id.startsWith('Elective'); }
+function isCapstoneSlot(c) { return c.id === 'CapstoneSlot'; }
+function isCapstone(c)     { return ['2IRR60','2IRR70','2IRR80'].includes(c.id); }
+
+// ============================================================
+// LOAD DATA
+// ============================================================
+Promise.all([
+  d3.json('courses.json').catch(() => null),
+  d3.json('datasciencecourses.json').catch(() => null),
+  d3.json('dependencies.json').catch(() => null),
+]).then(([courses, ds, deps]) => {
+  const usingSample = (!courses || !ds || !deps);
+  if (usingSample) {
+    const bannerHtml = `<div class="m-banner"><b>Using sample data.</b> To load your own files, serve this page with Live Server next to <code>courses.json</code>, <code>datasciencecourses.json</code>, and <code>dependencies.json</code>.</div>`;
+    document.getElementById('m-banner-host').innerHTML = bannerHtml;
+    document.getElementById('d-message').innerHTML = `<div class="d-error-msg"><b>Using sample data</b> — serve via local server with <code>courses.json</code>, <code>datasciencecourses.json</code>, and <code>dependencies.json</code> to load your own data.</div>`;
+  }
+  const allCourses = courses || SAMPLE_COURSES;
+  const dsElectives = (ds || SAMPLE_DS).map(normalizeDS);
+  const allDeps = deps || SAMPLE_DEPS;
+  buildShared(allCourses, dsElectives, allDeps);
+});
+
+// ============================================================
+// SHARED STATE — built once, consumed by both layouts
+// ============================================================
+let SHARED = null;
+let DESKTOP_RENDER = null; // set by buildDesktop so mobile can trigger re-render
+
+function buildShared(allCourses, dsElectives, allDeps) {
+  const assignments = new Map();
+  let capstoneSelected = null;
+
+  const originalGridCourses = allCourses.filter(c => c.year >= 1);
+  const capstoneCourses = originalGridCourses.filter(isCapstone);
+  const nonCapstones    = originalGridCourses.filter(c => !isCapstone(c));
+  const capstoneSlot    = { id: 'CapstoneSlot', name: 'Capstone Specialization', year: 3, quarters: [1], ects: 5, learningLine: 'All', isCapstoneSlot: true };
+  const gridCourses     = [...nonCapstones, capstoneSlot];
+  const electiveSlots   = gridCourses.filter(isElectiveSlot);
+
+  const byId   = new Map([...gridCourses, ...capstoneCourses].map(c => [c.id, c]));
+  const dsById = new Map(dsElectives.map(c => [c.id, c]));
+
+  const outgoing = new Map();
+  const incoming = new Map();
+  const addIdx = (m, k, v) => { if (!m.has(k)) m.set(k, []); m.get(k).push(v); };
+  allDeps.forEach(d => {
+    addIdx(outgoing, d.source, { id: d.target, type: d.dependency_type });
+    addIdx(incoming, d.target, { id: d.source, type: d.dependency_type });
+  });
+
+  const fallback = d3.scaleOrdinal(FALLBACK_PALETTE);
+  const color = line => LINE_COLORS[line] || fallback(line);
+
+  function resolveCourse(id) { return byId.get(id) || dsById.get(id) || null; }
+
+  function effectiveCourse(slot) {
+    if (isCapstoneSlot(slot)) { return capstoneSelected ? byId.get(capstoneSelected) : slot; }
+    if (!isElectiveSlot(slot)) return slot;
+    const dsId = assignments.get(slot.id);
+    if (!dsId) return slot;
+    const ds = dsById.get(dsId);
+    if (!ds) return slot;
+    return { ...ds, _slotId: slot.id, _filledElective: true, year: slot.year, quarters: slot.quarters };
+  }
+
+  function depMetrics(courseId) {
+    const out = outgoing.get(courseId) || [];
+    const inc = incoming.get(courseId) || [];
+    return {
+      required:     out.filter(d => d.type === 'required'),
+      recommended:  out.filter(d => d.type === 'recommended'),
+      oneOf:        out.filter(d => d.type === 'one_of'),
+      incompatible: out.filter(d => d.type === 'incompatible'),
+      unlocks:      inc.filter(d => d.type === 'required'),
+    };
+  }
+
+  function metricChipsHtml(courseId, opts = {}) {
+    const m = depMetrics(courseId);
+    const uniqUnlocks = new Set(m.unlocks.map(d => d.id));
+    const chips = [];
+    const compact = !!opts.compact;
+    if (m.required.length) chips.push(`<span class="metric-chip req">→ ${m.required.length}${compact ? '' : ' prereq' + (m.required.length === 1 ? '' : 's')}</span>`);
+    if (uniqUnlocks.size)  chips.push(`<span class="metric-chip unlocks">← ${uniqUnlocks.size}${compact ? '' : ' unlock' + (uniqUnlocks.size === 1 ? '' : 's')}</span>`);
+    if (m.incompatible.length) chips.push(`<span class="metric-chip incompat">⊘ ${m.incompatible.length}${compact ? '' : ' incompat'}</span>`);
+    if (!chips.length) return '';
+    return `<div class="metric-row">${chips.join('')}</div>`;
+  }
+
+  function getPlan() {
+    const plan = new Set();
+    gridCourses.forEach(slot => {
+      if (isCapstoneSlot(slot)) { if (capstoneSelected) plan.add(capstoneSelected); }
+      else if (!isElectiveSlot(slot)) plan.add(slot.id);
+      else if (assignments.has(slot.id)) plan.add(assignments.get(slot.id));
+    });
+    return plan;
+  }
+
+  function computeConflicts() {
+    const plan = getPlan();
+    const conflicts = [];
+    plan.forEach(id => {
+      (outgoing.get(id) || []).forEach(d => {
+        if (d.type === 'required' && !plan.has(d.id))
+          conflicts.push({ course: id, type: 'missing_required', other: d.id });
+        else if (d.type === 'incompatible' && plan.has(d.id) && id < d.id)
+          conflicts.push({ course: id, type: 'incompatible', other: d.id });
+      });
+    });
+    return conflicts;
+  }
+
+  function predictConflicts(dsId) {
+    const plan = getPlan();
+    plan.add(dsId);
+    const issues = { incompatible: [], missing: [] };
+    (outgoing.get(dsId) || []).forEach(d => {
+      if (d.type === 'incompatible' && plan.has(d.id) && d.id !== dsId) issues.incompatible.push(d.id);
+      else if (d.type === 'required' && !plan.has(d.id)) issues.missing.push(d.id);
+    });
+    plan.forEach(pid => {
+      if (pid === dsId) return;
+      (outgoing.get(pid) || []).forEach(d => {
+        if (d.type === 'incompatible' && d.id === dsId && !issues.incompatible.includes(pid)) issues.incompatible.push(pid);
+      });
+    });
+    return issues;
+  }
+
+  SHARED = {
+    assignments, get capstoneSelected() { return capstoneSelected; },
+    setCapstone(id) { capstoneSelected = id; },
+    allCourses, dsElectives, allDeps,
+    gridCourses, electiveSlots, capstoneCourses, nonCapstones,
+    byId, dsById, outgoing, incoming,
+    color, resolveCourse, effectiveCourse,
+    depMetrics, metricChipsHtml, getPlan, computeConflicts, predictConflicts,
+  };
+
+  buildMobile();
+  buildDesktop();
+}
+
+// ============================================================
+// MOBILE BUILD
+// ============================================================
+function buildMobile() {
+  const { assignments, byId, dsById, gridCourses, electiveSlots, capstoneCourses,
+          color, effectiveCourse, depMetrics, metricChipsHtml,
+          getPlan, computeConflicts, predictConflicts, resolveCourse } = SHARED;
+
+  const explorerState = { search: '', selected: null, filterYear: 'all', filterQuarter: 'all', filterLine: 'all', electivesOnly: false };
+  let expScreen = 'list';
+
+  const explorerCourses = [
+    ...SHARED.nonCapstones.filter(c => !isElectiveSlot(c)),
+    ...capstoneCourses,
+    ...SHARED.dsElectives,
+  ];
+  const allLinesExp = new Set();
+  explorerCourses.forEach(c => allLinesExp.add(c.learningLine));
+  const sortedLinesExp = [...allLinesExp].filter(l => l !== 'External').sort();
+
+  function courseQuarters(c) { return Array.isArray(c.quarters) ? c.quarters : (typeof c.quarter === 'number' ? [c.quarter] : []); }
+  function quarterLabel(c) { const qs = courseQuarters(c); return !qs.length ? '—' : qs.length > 1 ? 'Q' + qs.join('–Q') : 'Q' + qs[0]; }
+  function yearLabel(c) { return c.isDS ? 'DS' : 'Y' + c.year; }
+
+  // TAB SWITCHING
+  document.querySelectorAll('.mobile-root .tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      closeMobileSheet();
+      const target = btn.getAttribute('data-tab');
+      document.querySelectorAll('.mobile-root .tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+      document.querySelectorAll('.m-tab-section').forEach(s => s.classList.toggle('active', s.id === target));
+      window.scrollTo(0, 0);
+    });
+  });
+
+  // BOTTOM SHEET
+  const sheet = document.getElementById('m-sheet');
+  const backdrop = document.getElementById('m-backdrop');
+  const sheetBodyHost = document.getElementById('m-sheet-body-host');
+  function openMobileSheet(html) { sheetBodyHost.innerHTML = html; sheet.classList.add('open'); backdrop.classList.add('open'); document.body.classList.add('sheet-open'); }
+  function closeMobileSheet() { sheet.classList.remove('open'); backdrop.classList.remove('open'); document.body.classList.remove('sheet-open'); }
+  backdrop.addEventListener('click', closeMobileSheet);
+
+  // SUMMARY
+  function renderMobileSummary() {
+    const plan = getPlan();
+    let ects = 0;
+    plan.forEach(id => { const c = byId.get(id) || dsById.get(id); if (c) ects += c.ects; });
+    const remaining = electiveSlots.filter(s => !assignments.has(s.id)).length;
+    const conflicts = computeConflicts();
+    document.getElementById('m-stat-ects').textContent = ects;
+    document.getElementById('m-stat-electives').innerHTML = `${remaining}<span class="stat-sub">/${electiveSlots.length}</span>`;
+    document.getElementById('m-stat-conflicts').textContent = conflicts.length;
+    document.getElementById('m-stat-conflicts-wrap').classList.toggle('warn', conflicts.length > 0);
+    document.getElementById('m-stat-conflicts-wrap').classList.toggle('ok',   conflicts.length === 0);
+    document.getElementById('m-stat-electives-wrap').classList.toggle('ok', remaining === 0);
+  }
+
+  // PLANNER GRID
+  function renderMobileGrid() {
+    const main = document.getElementById('m-grid');
+    main.innerHTML = '';
+    const conflictedIds = new Set();
+    computeConflicts().forEach(c => { conflictedIds.add(c.course); conflictedIds.add(c.other); });
+    const years = [...new Set(gridCourses.map(c => c.year))].sort((a,b) => a-b);
+    years.forEach(y => {
+      const yBlock = document.createElement('section');
+      yBlock.className = 'm-year-block';
+      yBlock.innerHTML = `<h2 class="m-year-head">Year ${y}</h2>`;
+      [1,2,3,4].forEach(q => {
+        const inQ = gridCourses.filter(c => c.year === y && c.quarters.includes(q));
+        if (!inQ.length) return;
+        const qBlock = document.createElement('div');
+        qBlock.className = 'm-quarter-block';
+        qBlock.innerHTML = `<h3 class="m-quarter-head">Quarter ${q}</h3>`;
+        const stack = document.createElement('div');
+        stack.className = 'm-course-stack';
+        inQ.sort((a, b) => {
+          const aR = isCapstoneSlot(a) ? 2 : (isElectiveSlot(a) ? 1 : 0);
+          const bR = isCapstoneSlot(b) ? 2 : (isElectiveSlot(b) ? 1 : 0);
+          return aR - bR;
+        }).forEach(slot => stack.appendChild(makeMobileCard(slot, conflictedIds)));
+        qBlock.appendChild(stack);
+        yBlock.appendChild(qBlock);
+      });
+      main.appendChild(yBlock);
+    });
+  }
+
+  function makeMobileCard(slot, conflictedIds) {
+    const ec = effectiveCourse(slot);
+    const isEmpty = (isElectiveSlot(slot) && !assignments.has(slot.id)) || (isCapstoneSlot(slot) && !SHARED.capstoneSelected);
+    const isFilledElective = isElectiveSlot(slot) && assignments.has(slot.id);
+    const isFilledCapstone = isCapstoneSlot(slot) && !!SHARED.capstoneSelected;
+    const card = document.createElement('div');
+    if (isEmpty) {
+      card.className = 'm-card empty';
+      card.innerHTML = `<div class="empty-title">+ ${isCapstoneSlot(slot) ? 'Choose capstone' : 'Choose elective'}</div><div class="empty-meta">Q${slot.quarters[0]} · ${slot.ects} ECTS</div>`;
+      card.addEventListener('click', () => { if (isCapstoneSlot(slot)) openMobileCapstonePicker(); else openMobileElectivePicker(slot.id); });
+    } else {
+      const hasWarn = conflictedIds.has(ec.id);
+      card.className = 'm-card' + (hasWarn ? ' has-warn' : '');
+      card.style.setProperty('--card-color', color(ec.learningLine));
+      let tag = '';
+      if (isFilledElective) tag = '<div class="m-card-tag">Elective</div>';
+      else if (isFilledCapstone) tag = '<div class="m-card-tag" style="background:var(--ink-soft)">Capstone</div>';
+      const metrics = metricChipsHtml(ec.id, { compact: true });
+      card.innerHTML = `
+        <div class="m-card-code">${escapeHtml(ec.id)}</div>
+        <div class="m-card-ects">${ec.ects} ECTS</div>
+        <div class="m-card-name">${escapeHtml(ec.name)}</div>
+        <div class="m-card-line">${escapeHtml(ec.learningLine)}${isFilledElective ? ' · Elective pick' : (isFilledCapstone ? ' · Capstone choice' : '')}</div>
+        ${metrics}
+        ${hasWarn ? '<div class="m-card-warn">!</div>' : ''}`;
+      card.addEventListener('click', () => openMobileCourseSheet(slot.id));
+    }
+    return card;
+  }
+
+  // COURSE DETAIL SHEET
+  function openMobileCourseSheet(slotId, asDSPreview) {
+    const isPreview = asDSPreview === true;
+    let ec, slot, lookupId, isFilledElective, isFilledCapstone;
+    if (isPreview) {
+      ec = dsById.get(slotId); if (!ec) return;
+      lookupId = ec.id; isFilledElective = false; isFilledCapstone = false;
+    } else {
+      slot = byId.get(slotId); if (!slot) return;
+      ec = effectiveCourse(slot); lookupId = ec.id;
+      isFilledElective = !!effectiveCourse(slot)._filledElective;
+      isFilledCapstone = isCapstoneSlot(slot) && !!SHARED.capstoneSelected;
+    }
+    const out = SHARED.outgoing.get(lookupId) || [];
+    const byOutType = d3.group(out, d => d.type);
+    const inc = (SHARED.incoming.get(lookupId) || []).filter(d => d.type === 'required');
+    const myConflicts = isPreview ? [] : computeConflicts().filter(c => c.course === ec.id || c.other === ec.id);
+
+    let html = `<div class="m-sheet-head"><div class="m-sheet-head-text"><div class="m-sheet-label">${isPreview ? 'DS elective preview' : 'Course details'}</div><div class="m-sheet-code">${escapeHtml(ec.id)}</div><h2 class="m-sheet-title">${escapeHtml(ec.name)}</h2></div><button class="m-sheet-close" aria-label="Close">×</button></div><div class="m-sheet-body">`;
+    html += `<div class="m-chip-row"><span class="m-chip-meta line" style="background:${color(ec.learningLine)}">${escapeHtml(ec.learningLine)}</span>${slot ? `<span class="m-chip-meta">Year ${slot.year}</span>` : ''}<span class="m-chip-meta">${isPreview ? `Quarter ${ec.quarter}` : (slot.quarters.length > 1 ? 'Q' + slot.quarters.join('–Q') : 'Q' + slot.quarters[0])}</span><span class="m-chip-meta">${ec.ects} ECTS</span>${isFilledElective ? '<span class="m-chip-meta elective">Elective pick</span>' : ''}${isFilledCapstone ? '<span class="m-chip-meta" style="background:var(--ink-soft);color:#fff;border:none">Capstone choice</span>' : ''}${isPreview ? '<span class="m-chip-meta">DS elective</span>' : ''}</div>`;
+
+    if (myConflicts.length) {
+      html += `<div class="m-conflict-warning"><h4>⚠ ${myConflicts.length} conflict${myConflicts.length === 1 ? '' : 's'}</h4><ul>`;
+      myConflicts.forEach(c => {
+        const otherId = (c.course === ec.id) ? c.other : c.course;
+        const other = byId.get(otherId) || dsById.get(otherId);
+        const otherName = other ? other.name : '(not in dataset)';
+        if (c.type === 'incompatible') html += `<li><span class="conflict-type">Incompatible</span> with <code>${otherId}</code> — ${escapeHtml(otherName)}</li>`;
+        else html += `<li><span class="conflict-type">Missing prerequisite</span>: requires <code>${otherId}</code> — ${escapeHtml(otherName)}</li>`;
+      });
+      html += `</ul></div>`;
+    }
+
+    ['required','recommended','one_of','incompatible'].forEach(type => {
+      const list = byOutType.get(type) || [];
+      if (!list.length) return;
+      const meta = DEP_META[type] || { label: type, color: '#888' };
+      html += `<div class="m-sheet-section"><h3><span class="section-dot" style="background:${meta.color}"></span>${meta.label}<span class="section-count">${list.length}</span></h3><ul>${list.map(d => mobileRenderListItem(d.id)).join('')}</ul></div>`;
+    });
+    if (inc.length) {
+      const seen = new Set();
+      const dedup = inc.filter(d => seen.has(d.id) ? false : (seen.add(d.id), true));
+      html += `<div class="m-sheet-section"><h3><span class="section-dot" style="background:#5a5a5a"></span>Unlocks<span class="section-count">${dedup.length}</span></h3><ul>${dedup.map(d => mobileRenderListItem(d.id)).join('')}</ul></div>`;
+    }
+    html += `</div><div class="m-sheet-actions">`;
+    if (isFilledElective) html += `<button class="m-btn danger" data-action="unassign-elective">Unassign</button>`;
+    if (isFilledCapstone) html += `<button class="m-btn danger" data-action="unassign-capstone">Unassign</button>`;
+    html += `<button class="m-btn primary" data-action="close">Done</button></div>`;
+
+    openMobileSheet(html);
+    sheet.querySelector('.m-sheet-close').addEventListener('click', closeMobileSheet);
+    sheet.querySelectorAll('.m-sheet-list-item:not(.absent)').forEach(li => {
+      li.addEventListener('click', () => mobileNavigateCourse(li.getAttribute('data-id')));
+    });
+    sheet.querySelectorAll('[data-action]').forEach(b => {
+      b.addEventListener('click', () => {
+        const a = b.getAttribute('data-action');
+        if (a === 'close') closeMobileSheet();
+        if (a === 'unassign-elective' && slot) { assignments.delete(slot.id); closeMobileSheet(); renderMobileGrid(); renderMobileSummary(); if (DESKTOP_RENDER) DESKTOP_RENDER(); }
+        if (a === 'unassign-capstone') { SHARED.setCapstone(null); closeMobileSheet(); renderMobileGrid(); renderMobileSummary(); if (DESKTOP_RENDER) DESKTOP_RENDER(); }
+      });
+    });
+  }
+
+  function mobileRenderListItem(courseId) {
+    const grid = byId.get(courseId);
+    const ds = dsById.get(courseId);
+    if (grid) return `<li class="m-sheet-list-item" data-id="${escapeHtml(courseId)}"><span class="li-code">${escapeHtml(grid.id)}</span><span class="li-name">${escapeHtml(grid.name)}</span></li>`;
+    if (ds)   return `<li class="m-sheet-list-item" data-id="${escapeHtml(courseId)}"><span class="li-code">${escapeHtml(ds.id)}</span><span class="li-name">${escapeHtml(ds.name)} · DS elective</span></li>`;
+    return `<li class="m-sheet-list-item absent"><span class="li-code">${escapeHtml(courseId)}</span><span class="li-name">External</span></li>`;
+  }
+
+  function mobileNavigateCourse(courseId) {
+    if (byId.has(courseId) && !isElectiveSlot(byId.get(courseId)) && !isCapstoneSlot(byId.get(courseId))) { openMobileCourseSheet(courseId); return; }
+    for (const [slotId, dsId] of assignments) { if (dsId === courseId) { openMobileCourseSheet(slotId); return; } }
+    if (SHARED.capstoneSelected === courseId) { openMobileCourseSheet('CapstoneSlot'); return; }
+    if (dsById.has(courseId)) openMobileCourseSheet(courseId, true);
+  }
+
+  // ELECTIVE PICKER
+  function openMobileElectivePicker(slotId) {
+    const slot = byId.get(slotId);
+    const matching = SHARED.dsElectives.filter(c => c.quarter === slot.quarters[0]).sort((a,b) => a.id.localeCompare(b.id));
+    const assigned = new Set(assignments.values());
+    let html = `<div class="m-sheet-head"><div class="m-sheet-head-text"><div class="m-sheet-label">Choose elective</div><h2 class="m-sheet-title">Year ${slot.year}, Quarter ${slot.quarters[0]}</h2></div><button class="m-sheet-close">×</button></div><div class="m-sheet-body"><div class="m-picker-help">${matching.length} DS course${matching.length === 1 ? '' : 's'} for Q${slot.quarters[0]}. Shows prereq / conflict forecasts.</div><div class="m-picker-list">`;
+    if (!matching.length) html += `<div style="color:var(--ink-faint);font-style:italic;font-size:13px">No Data Science courses offered in this quarter.</div>`;
+    else {
+      matching.forEach(c => {
+        const isAssigned = assigned.has(c.id);
+        const m = depMetrics(c.id);
+        const uniqUnlocks = new Set(m.unlocks.map(d => d.id));
+        const forecast = !isAssigned ? predictConflicts(c.id) : null;
+        const chips = [];
+        if (m.required.length) chips.push(`<span class="metric-chip req">→ ${m.required.length} prereq${m.required.length === 1 ? '' : 's'}</span>`);
+        if (uniqUnlocks.size) chips.push(`<span class="metric-chip unlocks">← unlocks ${uniqUnlocks.size}</span>`);
+        if (m.incompatible.length) chips.push(`<span class="metric-chip incompat">⊘ ${m.incompatible.length} incompat</span>`);
+        if (forecast) {
+          if (forecast.incompatible.length) chips.push(`<span class="metric-chip would-conflict">⚠ would conflict (${forecast.incompatible.length})</span>`);
+          if (forecast.missing.length) chips.push(`<span class="metric-chip missing-req">⚠ missing prereq (${forecast.missing.length})</span>`);
+        }
+        if (isAssigned) chips.push(`<span class="metric-chip assigned">✓ in plan</span>`);
+        const metricsHtml = chips.length ? `<div class="metric-row">${chips.join('')}</div>` : '';
+        html += `<div class="m-picker-item${isAssigned ? ' assigned' : ''}" style="--card-color:${color(c.learningLine)}" data-id="${escapeHtml(c.id)}"><div class="pi-code">${escapeHtml(c.id)}</div><div class="pi-meta">Q${c.quarter} · ${c.ects}E</div><div class="pi-name">${escapeHtml(c.name)}</div><div class="pi-line">${escapeHtml(c.learningLine)}</div>${metricsHtml}${isAssigned ? '<div class="assigned-indicator">Already assigned to a slot</div>' : ''}</div>`;
+      });
+    }
+    html += `</div></div><div class="m-sheet-actions"><button class="m-btn" data-action="close">Cancel</button></div>`;
+    openMobileSheet(html);
+    sheet.querySelector('.m-sheet-close').addEventListener('click', closeMobileSheet);
+    sheet.querySelectorAll('[data-action="close"]').forEach(b => b.addEventListener('click', closeMobileSheet));
+    sheet.querySelectorAll('.m-picker-item:not(.assigned)').forEach(item => {
+      item.addEventListener('click', () => {
+        const dsId = item.getAttribute('data-id');
+        for (const [k, v] of assignments) if (v === dsId && k !== slotId) assignments.delete(k);
+        assignments.set(slotId, dsId);
+        closeMobileSheet(); renderMobileGrid(); renderMobileSummary();
+        if (DESKTOP_RENDER) DESKTOP_RENDER();
+      });
+    });
+  }
+
+  // CAPSTONE PICKER
+  function openMobileCapstonePicker() {
+    let html = `<div class="m-sheet-head"><div class="m-sheet-head-text"><div class="m-sheet-label">Choose capstone</div><h2 class="m-sheet-title">Year 3 Capstone</h2></div><button class="m-sheet-close">×</button></div><div class="m-sheet-body"><div class="m-picker-help">Select one capstone specialization.</div><div class="m-picker-list">`;
+    capstoneCourses.forEach(c => {
+      const m = depMetrics(c.id);
+      const uniqUnlocks = new Set(m.unlocks.map(d => d.id));
+      const chips = [];
+      if (m.required.length) chips.push(`<span class="metric-chip req">→ ${m.required.length} prereq${m.required.length === 1 ? '' : 's'}</span>`);
+      if (uniqUnlocks.size) chips.push(`<span class="metric-chip unlocks">← unlocks ${uniqUnlocks.size}</span>`);
+      if (m.incompatible.length) chips.push(`<span class="metric-chip incompat">⊘ ${m.incompatible.length} incompat</span>`);
+      const metricsHtml = chips.length ? `<div class="metric-row">${chips.join('')}</div>` : '';
+      html += `<div class="m-picker-item" style="--card-color:${color(c.learningLine)}" data-id="${escapeHtml(c.id)}"><div class="pi-code">${escapeHtml(c.id)}</div><div class="pi-meta">${c.ects}E</div><div class="pi-name">${escapeHtml(c.name)}</div><div class="pi-line">${escapeHtml(c.learningLine)}</div>${metricsHtml}</div>`;
+    });
+    html += `</div></div><div class="m-sheet-actions"><button class="m-btn" data-action="close">Cancel</button></div>`;
+    openMobileSheet(html);
+    sheet.querySelector('.m-sheet-close').addEventListener('click', closeMobileSheet);
+    sheet.querySelectorAll('[data-action="close"]').forEach(b => b.addEventListener('click', closeMobileSheet));
+    sheet.querySelectorAll('.m-picker-item').forEach(item => {
+      item.addEventListener('click', () => {
+        SHARED.setCapstone(item.getAttribute('data-id'));
+        closeMobileSheet(); renderMobileGrid(); renderMobileSummary();
+        if (DESKTOP_RENDER) DESKTOP_RENDER();
+      });
+    });
+  }
+
+  // LEGEND SHEET
+  document.getElementById('m-legend-btn').addEventListener('click', () => {
+    const allLines = new Set();
+    [...gridCourses, ...capstoneCourses, ...SHARED.dsElectives].forEach(c => allLines.add(c.learningLine));
+    let html = `<div class="m-sheet-head"><div class="m-sheet-head-text"><div class="m-sheet-label">Reference</div><h2 class="m-sheet-title">Legend</h2></div><button class="m-sheet-close">×</button></div><div class="m-sheet-body"><div class="m-sheet-section"><h3><span class="section-dot" style="background:#3a3a3a"></span>Learning lines</h3><ul style="display:flex;flex-direction:column;gap:4px">${[...allLines].sort().map(line => `<li class="m-sheet-list-item" style="cursor:default"><span class="li-code"><span style="display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:middle;background:${color(line)}"></span></span><span class="li-name">${escapeHtml(line)}</span></li>`).join('')}</ul></div><div class="m-sheet-section"><h3><span class="section-dot" style="background:${DEP_META.required.color}"></span>Relationship types</h3><p style="font-size:13px;line-height:1.5;color:var(--ink-soft);margin:0"><b style="color:${DEP_META.required.color}">Required</b> — hard prerequisite.<br><b style="color:${DEP_META.recommended.color}">Recommended</b> — suggested but not enforced.<br><b style="color:${DEP_META.incompatible.color}">Incompatible</b> — cannot be taken together.</p></div><div class="m-sheet-section"><h3>Depth chips</h3><div class="metric-row" style="margin-bottom:8px"><span class="metric-chip req">→ 3 prereqs</span><span class="metric-chip unlocks">← unlocks 2</span><span class="metric-chip incompat">⊘ 1 incompat</span></div></div></div><div class="m-sheet-actions"><button class="m-btn primary" data-action="close">Done</button></div>`;
+    openMobileSheet(html);
+    sheet.querySelector('.m-sheet-close').addEventListener('click', closeMobileSheet);
+    sheet.querySelectorAll('[data-action="close"]').forEach(b => b.addEventListener('click', closeMobileSheet));
+  });
+
+  // EXPLORER
+  function mobileExplorerFilter(c) {
+    if (explorerState.search) { const q = explorerState.search.toLowerCase(); if (!c.name.toLowerCase().includes(q) && !c.id.toLowerCase().includes(q)) return false; }
+    const { filterYear, filterQuarter, filterLine, electivesOnly } = explorerState;
+    if (electivesOnly && !c.isDS) return false;
+    if (filterYear !== 'all') { if (filterYear === 'ds') { if (!c.isDS) return false; } else { if (c.isDS || c.year !== filterYear) return false; } }
+    if (filterQuarter !== 'all') { if (!courseQuarters(c).includes(filterQuarter)) return false; }
+    if (filterLine !== 'all') { if (c.learningLine !== filterLine) return false; }
+    return true;
+  }
+
+  function showMobileExpScreen(name) {
+    expScreen = name;
+    document.getElementById('m-exp-screen-list').classList.toggle('active', name === 'list');
+    document.getElementById('m-exp-screen-detail').classList.toggle('active', name === 'detail');
+    window.scrollTo(0, 0);
+  }
+  document.getElementById('m-back-btn').addEventListener('click', () => showMobileExpScreen('list'));
+
+  function renderMobileExpFilters() {
+    const yearRow = document.getElementById('m-filter-year');
+    yearRow.innerHTML = '';
+    [{ k:'all',l:'All' },{ k:1,l:'Y1' },{ k:2,l:'Y2' },{ k:3,l:'Y3' }].forEach(({k,l}) => {
+      const chip = document.createElement('div');
+      chip.className = 'chip' + (explorerState.filterYear === k ? ' active' : '');
+      chip.textContent = l;
+      chip.addEventListener('click', () => { explorerState.filterYear = k; renderMobileExpList(); });
+      yearRow.appendChild(chip);
+    });
+    const qRow = document.getElementById('m-filter-quarter');
+    qRow.innerHTML = '';
+    [{ k:'all',l:'All' },{ k:1,l:'Q1' },{ k:2,l:'Q2' },{ k:3,l:'Q3' },{ k:4,l:'Q4' }].forEach(({k,l}) => {
+      const chip = document.createElement('div');
+      chip.className = 'chip' + (explorerState.filterQuarter === k ? ' active' : '');
+      chip.textContent = l;
+      chip.addEventListener('click', () => { explorerState.filterQuarter = k; renderMobileExpList(); });
+      qRow.appendChild(chip);
+    });
+    const lineRow = document.getElementById('m-filter-line');
+    lineRow.innerHTML = '';
+    const allChip = document.createElement('div');
+    allChip.className = 'chip' + (explorerState.filterLine === 'all' ? ' active' : '');
+    allChip.textContent = 'All';
+    allChip.addEventListener('click', () => { explorerState.filterLine = 'all'; renderMobileExpList(); });
+    lineRow.appendChild(allChip);
+    sortedLinesExp.forEach(line => {
+      const chip = document.createElement('div');
+      chip.className = 'chip' + (explorerState.filterLine === line ? ' active' : '');
+      chip.textContent = line;
+      chip.addEventListener('click', () => { explorerState.filterLine = line; renderMobileExpList(); });
+      lineRow.appendChild(chip);
+    });
+    const toggle = document.getElementById('m-toggle-electives');
+    toggle.classList.toggle('active', explorerState.electivesOnly);
+    toggle.onclick = () => { explorerState.electivesOnly = !explorerState.electivesOnly; renderMobileExpList(); };
+    const input = document.getElementById('m-search-input');
+    if (input) { input.value = explorerState.search; input.oninput = (e) => { explorerState.search = e.target.value.toLowerCase(); renderMobileExpList(); }; }
+  }
+
+  function renderMobileExpList() {
+    renderMobileExpFilters();
+    const filtered = explorerCourses.filter(mobileExplorerFilter).sort((a, b) => {
+      if (!!a.isDS !== !!b.isDS) return a.isDS ? 1 : -1;
+      if (!a.isDS) { if (a.year !== b.year) return a.year - b.year; const aq = courseQuarters(a)[0] || 0; const bq = courseQuarters(b)[0] || 0; if (aq !== bq) return aq - bq; }
+      else { if (a.quarter !== b.quarter) return a.quarter - b.quarter; }
+      return a.id.localeCompare(b.id);
+    });
+    document.getElementById('m-result-count').textContent = `${filtered.length} course${filtered.length === 1 ? '' : 's'}`;
+    const list = document.getElementById('m-exp-course-list');
+    list.innerHTML = '';
+    if (!filtered.length) { const empty = document.createElement('div'); empty.className = 'm-empty-list'; empty.textContent = 'No courses match these filters.'; list.appendChild(empty); return; }
+    filtered.forEach(c => {
+      const card = document.createElement('div');
+      card.className = 'm-exp-card';
+      card.style.setProperty('--card-color', color(c.learningLine));
+      card.innerHTML = `<div class="ec-top"><span class="ec-code">${escapeHtml(c.id)}</span><span class="ec-meta">${yearLabel(c)} · ${quarterLabel(c)} · ${c.ects}E</span></div><div class="ec-name">${escapeHtml(c.name)}</div><div class="ec-line">${escapeHtml(c.learningLine)}</div>${SHARED.metricChipsHtml(c.id, { compact: true })}`;
+      card.addEventListener('click', () => { explorerState.selected = c.id; renderMobileExpDetail(); showMobileExpScreen('detail'); });
+      list.appendChild(card);
+    });
+  }
+
+  function renderMobileExpDetail() {
+    const sel = explorerCourses.find(c => c.id === explorerState.selected);
+    const host = document.getElementById('m-detail-body');
+    if (!sel) { host.innerHTML = '<div class="m-empty-list">No course selected.</div>'; return; }
+    const m = depMetrics(sel.id);
+    const reqOut = m.required, reqIn = m.unlocks, recOut = m.recommended, oneOf = m.oneOf;
+    const seenInc = new Set();
+    const incompatibles = [];
+    (SHARED.outgoing.get(sel.id) || []).filter(d => d.type === 'incompatible').forEach(d => { if (!seenInc.has(d.id)) { seenInc.add(d.id); incompatibles.push(d.id); } });
+    (SHARED.incoming.get(sel.id) || []).filter(d => d.type === 'incompatible').forEach(d => { if (!seenInc.has(d.id)) { seenInc.add(d.id); incompatibles.push(d.id); } });
+    const reqInUnique  = [...new Set(reqIn.map(d => d.id))];
+    const reqOutUnique = [...new Set(reqOut.map(d => d.id))];
+
+    let html = `<div class="m-selected-card" style="--card-color:${color(sel.learningLine)}"><div class="m-selected-code">${escapeHtml(sel.id)}</div><div class="m-selected-name">${escapeHtml(sel.name)}</div><div class="m-selected-meta"><span class="chip-light">${escapeHtml(sel.learningLine)}</span><span class="chip-light">${yearLabel(sel)}</span><span class="chip-light">${quarterLabel(sel)}</span><span class="chip-light">${sel.ects} ECTS</span>${sel.isDS ? '<span class="chip-light">DS elective</span>' : ''}</div></div>`;
+    html += `<div class="m-detail-stats"><div class="m-detail-stat req"><div class="ds-num">${reqOutUnique.length}</div><div class="ds-label">Prereqs</div></div><div class="m-detail-stat unl"><div class="ds-num">${reqInUnique.length}</div><div class="ds-label">Unlocks</div></div><div class="m-detail-stat inc"><div class="ds-num">${incompatibles.length}</div><div class="ds-label">Incompat</div></div></div>`;
+    html += `<div class="m-detail-section"><div class="m-detail-section-head"><div class="m-detail-section-icon requires">↑</div><div class="m-detail-section-title">Required prerequisites</div><div class="m-detail-section-count">${reqOutUnique.length}</div></div>${reqOutUnique.length ? `<div class="m-detail-cards">${reqOutUnique.map(id => mobileChainCardHtml(id)).join('')}</div>` : `<div class="m-section-empty">No required prerequisites.</div>`}</div>`;
+    html += `<div class="m-detail-section"><div class="m-detail-section-head"><div class="m-detail-section-icon unlocks">↓</div><div class="m-detail-section-title">Unlocks (required by)</div><div class="m-detail-section-count">${reqInUnique.length}</div></div>${reqInUnique.length ? `<div class="m-detail-cards">${reqInUnique.map(id => mobileChainCardHtml(id)).join('')}</div>` : `<div class="m-section-empty">No course requires this one.</div>`}</div>`;
+    if (recOut.length) { const ur = [...new Set(recOut.map(d => d.id))]; html += `<div class="m-detail-section"><div class="m-detail-section-head"><div class="m-detail-section-icon recommended">~</div><div class="m-detail-section-title">Recommended background</div><div class="m-detail-section-count">${ur.length}</div></div><div class="m-detail-section-sub">Not enforced, but suggested.</div><div class="m-detail-cards">${ur.map(id => mobileChainCardHtml(id)).join('')}</div></div>`; }
+    if (oneOf.length) { const uo = [...new Set(oneOf.map(d => d.id))]; html += `<div class="m-detail-section"><div class="m-detail-section-head"><div class="m-detail-section-icon" style="background:${DEP_META.one_of.color}">≷</div><div class="m-detail-section-title">One of these</div><div class="m-detail-section-count">${uo.length}</div></div><div class="m-detail-section-sub">At least one from this group is required.</div><div class="m-detail-cards">${uo.map(id => mobileChainCardHtml(id)).join('')}</div></div>`; }
+    html += `<div class="m-detail-section"><div class="m-detail-section-head"><div class="m-detail-section-icon incompat">!</div><div class="m-detail-section-title">Incompatible with</div><div class="m-detail-section-count">${incompatibles.length}</div></div><div class="m-detail-section-sub">Can't be combined with <b>${escapeHtml(sel.id)}</b>.</div>${incompatibles.length ? `<div class="m-detail-cards">${incompatibles.map(id => mobileChainCardHtml(id)).join('')}</div>` : `<div class="m-section-empty">No incompatibilities recorded.</div>`}</div>`;
+    host.innerHTML = html;
+    host.querySelectorAll('.m-chain-card[data-id]').forEach(el => {
+      el.addEventListener('click', () => {
+        const id = el.getAttribute('data-id');
+        if (explorerCourses.some(c => c.id === id)) { explorerState.selected = id; renderMobileExpDetail(); }
+      });
+    });
+  }
+
+  function mobileChainCardHtml(id) {
+    const c = SHARED.resolveCourse(id);
+    if (!c) return `<div class="m-chain-card absent"><div class="cc-top"><span class="cc-code">${escapeHtml(id)}</span></div><div class="cc-name">External course</div></div>`;
+    return `<div class="m-chain-card" data-id="${escapeHtml(id)}" style="--card-color:${color(c.learningLine)}"><div class="cc-top"><span class="cc-code">${escapeHtml(c.id)}</span><span class="cc-meta">${yearLabel(c)} · ${quarterLabel(c)}</span></div><div class="cc-name">${escapeHtml(c.name)}</div><div class="cc-line">${escapeHtml(c.learningLine)}</div>${SHARED.metricChipsHtml(c.id, { compact: true })}</div>`;
+  }
+
+  // INITIAL RENDER
+  renderMobileGrid();
+  renderMobileSummary();
+  renderMobileExpList();
+}
+
+// ============================================================
+// DESKTOP BUILD
+// ============================================================
+function buildDesktop() {
+  const { assignments, byId, dsById, gridCourses, electiveSlots, capstoneCourses,
+          color, effectiveCourse, depMetrics, metricChipsHtml,
+          getPlan, computeConflicts, predictConflicts, resolveCourse } = SHARED;
+
+  let mode = 'default', selectedCourseId = null, activeSlotId = null, poolFilter = 'all';
+  const explorerState = { selected: null, filterYear: 'all', filterQuarter: 'all', filterLine: 'all', search: '', electivesOnly: false };
+
+  const explorerCourses = [
+    ...SHARED.nonCapstones.filter(c => !isElectiveSlot(c)),
+    ...capstoneCourses,
+    ...SHARED.dsElectives,
+  ];
+  const allLines = new Set();
+  [...gridCourses, ...capstoneCourses, ...SHARED.dsElectives].forEach(c => allLines.add(c.learningLine));
+  const sortedLines = [...allLines].filter(l => l !== 'All').sort();
+
+  function courseQuarters(c) { return Array.isArray(c.quarters) ? c.quarters : (typeof c.quarter === 'number' ? [c.quarter] : []); }
+  function quarterLabel(c) { const qs = courseQuarters(c); return !qs.length ? '—' : qs.length > 1 ? 'Q' + qs.join('–Q') : 'Q' + qs[0]; }
+  function yearLabel(c) { return c.isDS ? 'DS' : 'Y' + c.year; }
+
+  // DESKTOP TAB SWITCHING
+  document.querySelectorAll('.d-tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const target = btn.getAttribute('data-tab');
+      document.querySelectorAll('.d-tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+      document.querySelectorAll('.d-tab-section').forEach(s => s.classList.toggle('active', s.id === target));
+      if (target === 'd-tab-explorer') {
+        renderDesktopExplorer();
+      } else if (target === 'd-tab-planner') {
+        renderDesktopCourses();
+        renderDesktopPanel();
+        renderDesktopSummary();
+      }
+    });
+  });
+
+  // DESKTOP LEGEND LINES
+  const legendLines = d3.select('#d-legend-lines').html('');
+  sortedLines.forEach(line => {
+    const item = legendLines.append('div').attr('class', 'd-legend-item');
+    item.append('div').attr('class', 'd-legend-swatch').style('background', color(line));
+    item.append('span').text(line);
+  });
+
+  // SUMMARY
+  function renderDesktopSummary() {
+    const plan = getPlan();
+    let ects = 0;
+    plan.forEach(id => { const c = byId.get(id) || dsById.get(id); if (c) ects += c.ects; });
+    const remaining = electiveSlots.filter(s => !assignments.has(s.id)).length;
+    const conflicts = computeConflicts();
+    document.getElementById('d-legend-ects').textContent = ects;
+    document.getElementById('d-legend-electives').textContent = `${electiveSlots.length - remaining}/${electiveSlots.length}`;
+    document.getElementById('d-legend-conflicts').textContent = conflicts.length;
+    const conflictStat = document.getElementById('d-conflicts-stat');
+    if (conflicts.length > 0) { conflictStat.classList.remove('ok'); conflictStat.style.color = '#c53030'; }
+    else { conflictStat.classList.add('ok'); conflictStat.style.color = ''; }
+  }
+
+  // DESKTOP GRID LAYOUT MATH
+  gridCourses.forEach(c => { c._startQ = Math.min(...c.quarters); c._endQ = Math.max(...c.quarters); });
+  const years = [...new Set(gridCourses.map(c => c.year))].sort((a,b) => a-b);
+  const yearRows = new Map();
+  d3.group(gridCourses, c => c.year).forEach((yearCourses, year) => {
+    const sorted = [...yearCourses].sort((a,b) => a._startQ - b._startQ || a._endQ - b._endQ);
+    const rows = [];
+    sorted.forEach(c => {
+      let placed = false;
+      for (let i = 0; i < rows.length; i++) {
+        if (rows[i].every(([s,e]) => c._endQ < s || c._startQ > e)) { rows[i].push([c._startQ, c._endQ]); c._row = i; placed = true; break; }
+      }
+      if (!placed) { rows.push([[c._startQ, c._endQ]]); c._row = rows.length - 1; }
+    });
+    yearRows.set(year, rows.length);
+  });
+  const gridWidth = D_CONFIG.width - D_CONFIG.yearLabelWidth;
+  const quarterWidth = gridWidth / 4;
+  const yearHeight = y => yearRows.get(y) * (D_CONFIG.courseHeight + D_CONFIG.coursePadding) - D_CONFIG.coursePadding + 2 * D_CONFIG.rowPadding;
+  const yearY = new Map();
+  let cumY = D_CONFIG.quarterHeaderHeight;
+  years.forEach(y => { yearY.set(y, cumY); cumY += yearHeight(y); });
+  const totalHeight = cumY;
+  const positions = new Map();
+  gridCourses.forEach(c => {
+    const x = D_CONFIG.yearLabelWidth + (c._startQ - 1) * quarterWidth + D_CONFIG.cellPadding;
+    const w = (c._endQ - c._startQ + 1) * quarterWidth - 2 * D_CONFIG.cellPadding;
+    const y = yearY.get(c.year) + D_CONFIG.rowPadding + c._row * (D_CONFIG.courseHeight + D_CONFIG.coursePadding);
+    positions.set(c.id, { x, y, w, h: D_CONFIG.courseHeight });
+  });
+
+  // BUILD SVG
+  d3.select('#d-chart').selectAll('*').remove();
+  const svg = d3.select('#d-chart').append('svg')
+    .attr('viewBox', `0 0 ${D_CONFIG.width} ${totalHeight}`)
+    .attr('preserveAspectRatio', 'xMinYMin meet');
+
+  const defs = svg.append('defs');
+  [['arrow-required','var(--col-required)'],['arrow-recommended','var(--col-recommended)'],['arrow-one_of','var(--col-one-of)']].forEach(([id, col]) => {
+    defs.append('marker').attr('id', id).attr('viewBox','0 0 10 10').attr('refX',9).attr('refY',5).attr('markerWidth',6).attr('markerHeight',6).attr('orient','auto-start-reverse').append('path').attr('d','M 0 0 L 10 5 L 0 10 z').attr('fill', col);
+  });
+  const hatch = defs.append('pattern').attr('id','incompat-hatch').attr('patternUnits','userSpaceOnUse').attr('width',8).attr('height',8).attr('patternTransform','rotate(45)');
+  hatch.append('rect').attr('width',8).attr('height',8).attr('fill','rgba(255,255,255,0.55)');
+  hatch.append('line').attr('x1',0).attr('y1',0).attr('x2',0).attr('y2',8).attr('stroke','var(--col-incompatible)').attr('stroke-width',3);
+
+  years.forEach((y,i) => {
+    if (i % 2 !== 1) return;
+    svg.append('rect').attr('x',0).attr('y',yearY.get(y)).attr('width',D_CONFIG.width).attr('height',yearHeight(y)).attr('fill','rgba(0,0,0,0.018)');
+  });
+  [1,2,3,4].forEach(q => {
+    svg.append('text').attr('class','axis-label').attr('x', D_CONFIG.yearLabelWidth + (q - 0.5) * quarterWidth).attr('y', D_CONFIG.quarterHeaderHeight / 2 + 5).attr('text-anchor','middle').attr('font-size',14).attr('font-weight',600).attr('fill','var(--ink)').text(`Quarter ${q}`);
+  });
+  years.forEach(y => {
+    svg.append('text').attr('class','axis-label').attr('x', D_CONFIG.yearLabelWidth / 2).attr('y', yearY.get(y) + yearHeight(y) / 2).attr('text-anchor','middle').attr('dominant-baseline','middle').attr('font-size',14).attr('font-weight',600).attr('fill','var(--ink)').text(`Year ${y}`);
+  });
+  for (let i = 0; i <= 4; i++) {
+    const x = D_CONFIG.yearLabelWidth + i * quarterWidth;
+    svg.append('line').attr('class', i === 0 ? 'axis-line' : 'grid-line').attr('x1',x).attr('x2',x).attr('y1',0).attr('y2',totalHeight);
+  }
+  svg.append('line').attr('class','axis-line').attr('x1',0).attr('x2',D_CONFIG.width).attr('y1',D_CONFIG.quarterHeaderHeight).attr('y2',D_CONFIG.quarterHeaderHeight);
+  years.forEach(y => {
+    const yPos = yearY.get(y) + yearHeight(y);
+    svg.append('line').attr('class','grid-line').attr('x1',0).attr('x2',D_CONFIG.width).attr('y1',yPos).attr('y2',yPos);
+  });
+  svg.append('rect').attr('x',0).attr('y',0).attr('width',D_CONFIG.width).attr('height',totalHeight).attr('fill','transparent').on('click', () => goDefault());
+
+  const courseLayer  = svg.append('g').attr('class','course-layer');
+  const overlayLayer = svg.append('g').attr('class','overlay-layer');
+  const edgeLayer    = svg.append('g').attr('class','edge-layer');
+  const ringLayer    = svg.append('g').attr('class','ring-layer');
+  const tooltip      = d3.select('#d-tooltip');
+
+  // RICH TOOLTIP
+  function buildRichTooltip(course, opts = {}) {
+    const m = depMetrics(course.id);
+    const conflicts = opts.conflicts || [];
+    const lineColor = color(course.learningLine);
+    const itemHtml = (id) => {
+      const r = resolveCourse(id);
+      if (!r) return `<span class="tt-item"><b>${escapeHtml(id)}</b><span class="tt-iname">(external)</span></span>`;
+      return `<span class="tt-item"><b>${escapeHtml(r.id)}</b><span class="tt-iname">${escapeHtml(truncate(r.name, 36))}</span></span>`;
+    };
+    let html = `<div class="tt-name">${escapeHtml(course.name)}</div><div class="tt-meta"><b>${escapeHtml(course.id)}</b> · ${course.ects} ECTS${opts.yearLabel ? ' · ' + escapeHtml(opts.yearLabel) : ''}${opts.quarterLabel ? ' · ' + escapeHtml(opts.quarterLabel) : ''}</div><span class="tt-line" style="background:${lineColor}">${escapeHtml(course.learningLine)}</span>`;
+    if (conflicts.length) {
+      html += `<div class="tt-conflict"><div class="tt-conflict-head">⚠ ${conflicts.length} conflict${conflicts.length === 1 ? '' : 's'}</div>`;
+      conflicts.slice(0,3).forEach(c => { const otherId = c.course === course.id ? c.other : c.course; const other = resolveCourse(otherId); html += `<div class="tt-conflict-item">${c.type === 'incompatible' ? 'Incompatible with' : 'Missing required'} <b>${escapeHtml(otherId)}</b> · ${escapeHtml(other ? truncate(other.name, 32) : '(external)')}</div>`; });
+      if (conflicts.length > 3) html += `<div class="tt-conflict-item" style="opacity:0.7">+ ${conflicts.length - 3} more</div>`;
+      html += `</div>`;
+    }
+    const sections = [];
+    if (m.required.length) sections.push({ head: `Required (${m.required.length})`, dot: DEP_META.required.dotColor, items: m.required.map(d => itemHtml(d.id)) });
+    if (m.unlocks.length) { const uniq = [...new Set(m.unlocks.map(d => d.id))]; sections.push({ head: `Unlocks (${uniq.length})`, dot: '#aaa', items: uniq.map(id => itemHtml(id)) }); }
+    if (m.recommended.length) sections.push({ head: `Recommended (${m.recommended.length})`, dot: DEP_META.recommended.dotColor, items: m.recommended.map(d => itemHtml(d.id)) });
+    if (m.incompatible.length) sections.push({ head: `Incompatible (${m.incompatible.length})`, dot: DEP_META.incompatible.dotColor, items: m.incompatible.map(d => itemHtml(d.id)) });
+    if (sections.length) {
+      html += `<div class="tt-divider"></div>`;
+      sections.forEach(s => { html += `<div class="tt-section"><div class="tt-section-head"><span class="tt-dot" style="background:${s.dot}"></span>${s.head}</div><div class="tt-list">${s.items.slice(0,6).join('')}${s.items.length > 6 ? `<span class="tt-item" style="opacity:0.6">+ ${s.items.length - 6} more</span>` : ''}</div></div>`; });
+    } else { html += `<div class="tt-divider"></div><div class="tt-section" style="font-size:11px;color:rgba(255,255,255,0.55);font-style:italic">No dependencies recorded.</div>`; }
+    if (opts.hint) html += `<div class="tt-hint">${escapeHtml(opts.hint)}</div>`;
+    return html;
+  }
+
+  function positionTooltip(event) {
+    const tt = document.getElementById('d-tooltip');
+    const pad = 14, w = tt.offsetWidth, h = tt.offsetHeight;
+    let left = event.pageX + pad, top = event.pageY + pad;
+    const vw = window.innerWidth + window.scrollX, vh = window.innerHeight + window.scrollY;
+    if (left + w + 8 > vw) left = event.pageX - w - pad;
+    if (top  + h + 8 > vh) top  = event.pageY - h - pad;
+    if (left < 8) left = 8; if (top < 8) top = 8;
+    tt.style.left = left + 'px'; tt.style.top = top + 'px';
+  }
+
+  // RENDER COURSES
+  function renderDesktopCourses() {
+    courseLayer.selectAll('*').remove();
+    const conflictsByCourseId = new Map();
+    computeConflicts().forEach(c => {
+      [c.course, c.other].forEach(id => { if (!conflictsByCourseId.has(id)) conflictsByCourseId.set(id, []); conflictsByCourseId.get(id).push(c); });
+    });
+    gridCourses.forEach(slot => {
+      const ec = effectiveCourse(slot);
+      const displayCourse = (isCapstoneSlot(slot) && SHARED.capstoneSelected) ? byId.get(SHARED.capstoneSelected) : ec;
+      const pos = positions.get(slot.id);
+      const isEmpty = (isElectiveSlot(slot) && !assignments.has(slot.id)) || (isCapstoneSlot(slot) && !SHARED.capstoneSelected);
+      const isFilled = isElectiveSlot(slot) && assignments.has(slot.id);
+      const g = courseLayer.append('g').attr('class','course-group').attr('transform',`translate(${pos.x}, ${pos.y})`).attr('data-id', slot.id);
+      const rect = g.append('rect').attr('width', pos.w).attr('height', pos.h).attr('rx',5).attr('ry',5);
+      if (isEmpty) {
+        rect.attr('class', 'course-rect empty-slot' + (activeSlotId === slot.id ? ' active-slot' : ''));
+        g.append('text').attr('class','empty-slot-text').attr('x', pos.w/2).attr('y', pos.h/2-2).attr('text-anchor','middle').attr('dominant-baseline','middle').text(isCapstoneSlot(slot) ? '+ Choose capstone' : '+ Choose elective');
+        g.append('text').attr('class','empty-slot-meta').attr('x', pos.w/2).attr('y', pos.h/2+14).attr('text-anchor','middle').attr('dominant-baseline','middle').text(`Y${slot.year} · Q${slot.quarters[0]} · ${slot.ects} ECTS`);
+        rect.on('click', (e) => { e.stopPropagation(); if (isCapstoneSlot(slot)) goCapstonePicker(); else goSlot(slot.id); });
+      } else {
+        rect.attr('class','course-rect').attr('fill', color(displayCourse.learningLine));
+        g.append('text').attr('class','course-code').attr('x',12).attr('y',20).text(displayCourse.id);
+        g.append('text').attr('class','course-ects').attr('x', pos.w-12).attr('y',20).attr('text-anchor','end').text(`${displayCourse.ects} ECTS`);
+        g.append('text').attr('class','course-name').attr('x',12).attr('y',42).text(fitText(displayCourse.name, pos.w-24, 12));
+        rect.on('click', (e) => { e.stopPropagation(); goCourse(slot.id); })
+          .on('mouseover', () => {
+            if (mode === 'course') return;
+            const conflicts = conflictsByCourseId.get(displayCourse.id) || [];
+            const slotQ = slot.quarters || [displayCourse.quarter].filter(Boolean);
+            tooltip.style('opacity',1).html(buildRichTooltip(displayCourse, { yearLabel: `Year ${slot.year}`, quarterLabel: slotQ.length > 1 ? 'Q' + slotQ.join('–Q') : 'Q' + slotQ[0], conflicts, hint: 'Click for full details · click again to clear' }));
+          })
+          .on('mousemove', (e) => { if (mode !== 'course') positionTooltip(e); })
+          .on('mouseout', () => tooltip.style('opacity',0));
+        if (isFilled || (isCapstoneSlot(slot) && SHARED.capstoneSelected)) {
+          const rb = g.append('g').attr('class','remove-btn').attr('transform',`translate(${pos.w-14}, ${pos.h-14})`)
+            .on('click', (e) => { e.stopPropagation(); if (isCapstoneSlot(slot)) SHARED.setCapstone(null); else assignments.delete(slot.id); renderDesktopCourses(); renderDesktopPanel(); renderDesktopSummary(); });
+          rb.append('circle').attr('r',9); rb.append('text').text('×').attr('y',1);
+        }
+        const myConflicts = conflictsByCourseId.get(displayCourse.id) || [];
+        if (myConflicts.length) {
+          const badgeX = isFilled ? pos.w - 32 : pos.w - 14;
+          const badge = g.append('g').attr('class','warning-badge').attr('transform',`translate(${badgeX}, ${pos.h-14})`)
+            .on('mouseover', () => { if (mode === 'course') return; tooltip.style('opacity',1).html(buildRichTooltip(displayCourse, { yearLabel: `Year ${slot.year}`, quarterLabel: slot.quarters.length > 1 ? 'Q' + slot.quarters.join('–Q') : 'Q' + slot.quarters[0], conflicts: myConflicts, hint: 'Click course for full details' })); })
+            .on('mousemove', (e) => { if (mode !== 'course') positionTooltip(e); })
+            .on('mouseout', () => tooltip.style('opacity',0));
+          badge.append('circle').attr('r',9); badge.append('text').text('!').attr('y',1);
+        }
+      }
+    });
+  }
+
+  // HIGHLIGHT / OVERLAYS
+  function clearOverlays() { overlayLayer.selectAll('*').remove(); edgeLayer.selectAll('*').remove(); ringLayer.selectAll('*').remove(); courseLayer.selectAll('.course-group').classed('dimmed', false); }
+
+  function highlightCourse(slotId) {
+    clearOverlays();
+    const slot = byId.get(slotId);
+    const ec = effectiveCourse(slot);
+    const displayCourse = (isCapstoneSlot(slot) && SHARED.capstoneSelected) ? byId.get(SHARED.capstoneSelected) : ec;
+    const out = SHARED.outgoing.get(displayCourse.id) || [];
+    const inc = SHARED.incoming.get(displayCourse.id) || [];
+    const ecToSlot = new Map();
+    gridCourses.forEach(s => { const e = effectiveCourse(s); ecToSlot.set(e.id, s.id); });
+    const relatedSlots = new Set([slotId]);
+    out.forEach(d => { if (ecToSlot.has(d.id)) relatedSlots.add(ecToSlot.get(d.id)); });
+    inc.forEach(d => { if (ecToSlot.has(d.id)) relatedSlots.add(ecToSlot.get(d.id)); });
+    courseLayer.selectAll('.course-group').each(function() { d3.select(this).classed('dimmed', !relatedSlots.has(d3.select(this).attr('data-id'))); });
+    const sp = positions.get(slotId);
+    ringLayer.append('rect').attr('class','selection-ring').attr('x', sp.x-3).attr('y', sp.y-3).attr('width', sp.w+6).attr('height', sp.h+6).attr('rx',7).attr('ry',7);
+    drawRelations(slotId, ecToSlot, out, 'outgoing');
+    drawRelations(slotId, ecToSlot, inc, 'incoming');
+  }
+
+  function drawRelations(centerSlotId, ecToSlot, deps, direction) {
+    const present = deps.filter(d => ecToSlot.has(d.id));
+    d3.group(present, d => d.type).forEach((items, type) => {
+      items.forEach(({ id }) => {
+        const targetSlot = ecToSlot.get(id);
+        if (type === 'incompatible') { const p = positions.get(targetSlot); overlayLayer.append('rect').attr('class','incompat-overlay').attr('x', p.x).attr('y', p.y).attr('width', p.w).attr('height', p.h).attr('rx',5).attr('ry',5); }
+        else { const from = direction === 'outgoing' ? targetSlot : centerSlotId; const to = direction === 'outgoing' ? centerSlotId : targetSlot; drawArrow(from, to, type); }
+      });
+      if (type === 'one_of' && direction === 'outgoing' && items.length > 1) drawOneOfBracket(items.map(i => ecToSlot.get(i.id)));
+    });
+  }
+
+  function drawArrow(fromSlot, toSlot, type) {
+    const a = positions.get(fromSlot), b = positions.get(toSlot);
+    if (!a || !b) return;
+    const aCx = a.x+a.w/2, aCy = a.y+a.h/2, bCx = b.x+b.w/2, bCy = b.y+b.h/2;
+    const dx = bCx-aCx, dy = bCy-aCy;
+    let p1, p2;
+    if (Math.abs(dx) >= Math.abs(dy)) {
+      if (dx >= 0) { p1 = {x:a.x+a.w, y:aCy}; p2 = {x:b.x,     y:bCy}; }
+      else         { p1 = {x:a.x,     y:aCy}; p2 = {x:b.x+b.w, y:bCy}; }
+    } else {
+      if (dy >= 0) { p1 = {x:aCx, y:a.y+a.h}; p2 = {x:bCx, y:b.y};      }
+      else         { p1 = {x:aCx, y:a.y};      p2 = {x:bCx, y:b.y+b.h}; }
+    }
+    const cdx = p2.x-p1.x, cdy = p2.y-p1.y;
+    const horizontal = Math.abs(cdx) >= Math.abs(cdy);
+    const c1x = horizontal ? p1.x+cdx*0.5 : p1.x, c1y = horizontal ? p1.y : p1.y+cdy*0.5;
+    const c2x = horizontal ? p2.x-cdx*0.5 : p2.x, c2y = horizontal ? p2.y : p2.y-cdy*0.5;
+    edgeLayer.append('path').attr('class',`edge ${type}`).attr('d',`M ${p1.x} ${p1.y} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${p2.x} ${p2.y}`).attr('marker-end',`url(#arrow-${type})`);
+  }
+
+  function drawOneOfBracket(slotIds) {
+    const ps = slotIds.map(id => positions.get(id)).filter(Boolean);
+    if (ps.length < 2) return;
+    const minX = d3.min(ps, p => p.x), ys = ps.map(p => p.y+p.h/2);
+    const minY = d3.min(ys), maxY = d3.max(ys), bx = minX - 10;
+    overlayLayer.append('path').attr('class','one-of-bracket').attr('d',`M ${bx+6} ${minY} Q ${bx} ${minY}, ${bx} ${minY+6} L ${bx} ${maxY-6} Q ${bx} ${maxY}, ${bx+6} ${maxY}`);
+    overlayLayer.append('text').attr('class','one-of-label').attr('x', bx-4).attr('y', (minY+maxY)/2+4).attr('text-anchor','end').text('OR');
+  }
+
+  // MODE TRANSITIONS
+  function goDefault() { mode = 'default'; selectedCourseId = null; activeSlotId = null; clearOverlays(); renderDesktopCourses(); renderDesktopPanel(); renderDesktopSummary(); }
+  function goCourse(slotId) { if (mode === 'course' && selectedCourseId === slotId) { goDefault(); return; } mode = 'course'; selectedCourseId = slotId; activeSlotId = null; renderDesktopCourses(); highlightCourse(slotId); renderDesktopPanel(); renderDesktopSummary(); }
+  function goSlot(slotId)   { if (mode === 'slot' && activeSlotId === slotId) { goDefault(); return; } mode = 'slot'; activeSlotId = slotId; selectedCourseId = null; clearOverlays(); renderDesktopCourses(); renderDesktopPanel(); renderDesktopSummary(); }
+  function assign(slotId, dsId) { for (const [k,v] of assignments) if (v === dsId && k !== slotId) assignments.delete(k); assignments.set(slotId, dsId); goDefault(); }
+
+  // POOL ITEM
+  function renderPoolItem(parent, c, opts = {}) {
+    const m = depMetrics(c.id);
+    const uniqUnlocks = new Set(m.unlocks.map(d => d.id));
+    const isAssigned = opts.assigned;
+    const forecast = !isAssigned ? predictConflicts(c.id) : null;
+    const item = parent.append('div').attr('class', 'd-pool-item' + (isAssigned ? ' assigned' : ''));
+    if (!isAssigned && opts.onClick) item.on('click', () => opts.onClick(c));
+    item.on('mouseover', (event) => {
+      const ctf = [];
+      if (forecast) {
+        forecast.incompatible.forEach(id => ctf.push({ type:'incompatible', course:c.id, other:id }));
+        forecast.missing.forEach(id => ctf.push({ type:'missing_required', course:c.id, other:id }));
+      }
+      tooltip.style('opacity',1).html(buildRichTooltip(c, { yearLabel: c.year ? `Year ${c.year}` : 'Elective', quarterLabel: c.quarter ? `Q${c.quarter}` : '', conflicts: ctf, hint: isAssigned ? 'Already assigned.' : (forecast && (forecast.incompatible.length || forecast.missing.length)) ? 'Adding this would create conflicts.' : 'Click to choose this elective.' }));
+    }).on('mousemove', (e) => positionTooltip(e)).on('mouseout', () => tooltip.style('opacity',0));
+    item.append('div').attr('class','pi-bar').style('background', color(c.learningLine));
+    const body = item.append('div').style('min-width','0');
+    body.append('div').attr('class','pi-code').text(c.id);
+    body.append('div').attr('class','pi-name').text(c.name);
+    const metrics = body.append('div').attr('class','pi-metrics');
+    if (m.required.length) metrics.append('span').attr('class','metric-chip req').html(`→ ${m.required.length} prereq${m.required.length === 1 ? '' : 's'}`);
+    if (uniqUnlocks.size) metrics.append('span').attr('class','metric-chip unlocks').html(`← unlocks ${uniqUnlocks.size}`);
+    if (m.incompatible.length) metrics.append('span').attr('class','metric-chip conflict').html(`⊘ ${m.incompatible.length} incompat`);
+    if (forecast) {
+      if (forecast.incompatible.length) metrics.append('span').attr('class','metric-chip would-conflict').html(`⚠ would conflict (${forecast.incompatible.length})`);
+      if (forecast.missing.length) metrics.append('span').attr('class','metric-chip missing-req').html(`⚠ missing prereq (${forecast.missing.length})`);
+    }
+    if (isAssigned) metrics.append('span').attr('class','assigned-mark').text('✓ already in plan');
+    item.append('div').attr('class','pi-meta').text(`Q${c.quarter} · ${c.ects}E`);
+    return item;
+  }
+
+  // SIDE PANEL
+  function renderDesktopPanel() {
+    const panel = d3.select('#d-panel').html('');
+    if (mode === 'course') renderDesktopInspector(panel);
+    else if (mode === 'slot') renderDesktopSlotPicker(panel);
+    else renderDesktopPool(panel);
+  }
+
+  function renderDesktopPool(panel) {
+    const head = panel.append('div').attr('class','d-panel-head');
+    head.append('div').attr('class','d-panel-mode-label').text('Elective pool');
+    head.append('h2').text('Electives');
+    head.append('div').attr('class','d-panel-sub').text('Hover any elective to see prerequisites and conflict forecasts.');
+    const body = panel.append('div').attr('class','d-panel-body');
+    const filterRow = body.append('div').attr('class','d-pool-filter');
+    ['all',1,2,3,4].forEach(q => {
+      filterRow.append('div').attr('class','d-pool-chip' + (poolFilter === q ? ' active' : '')).text(q === 'all' ? 'All' : `Q${q}`).on('click', () => { poolFilter = q; renderDesktopPanel(); });
+    });
+    let courses = SHARED.dsElectives;
+    if (poolFilter !== 'all') courses = courses.filter(c => c.quarter === poolFilter);
+    courses = courses.sort((a,b) => a.quarter - b.quarter || a.id.localeCompare(b.id));
+    body.append('div').attr('class','d-pool-count').text(`${courses.length} course${courses.length === 1 ? '' : 's'}`);
+    const list = body.append('div').attr('class','d-pool-list');
+    const assignedDS = new Set(assignments.values());
+    courses.forEach(c => renderPoolItem(list, c, { assigned: assignedDS.has(c.id), onClick: (course) => goCourseFromDS(course.id) }));
+  }
+
+  function renderDesktopInspector(panel) {
+    const slot = byId.get(selectedCourseId);
+    const ec = effectiveCourse(slot);
+    const displayCourse = (isCapstoneSlot(slot) && SHARED.capstoneSelected) ? byId.get(SHARED.capstoneSelected) : ec;
+    const lookupId = displayCourse.id;
+    const head = panel.append('div').attr('class','d-panel-head');
+    head.append('div').attr('class','d-panel-mode-label').text('Course details');
+    head.append('div').attr('class','d-panel-code').text(displayCourse.id);
+    head.append('h2').attr('class','d-panel-title').style('margin','2px 0 0').text(displayCourse.name);
+    const body = panel.append('div').attr('class','d-panel-body');
+    const meta = body.append('div').attr('class','d-panel-meta');
+    meta.append('span').attr('class','d-meta-chip line').style('background', color(displayCourse.learningLine)).text(displayCourse.learningLine);
+    meta.append('span').attr('class','d-meta-chip').text(`Year ${slot.year}`);
+    meta.append('span').attr('class','d-meta-chip').text(slot.quarters.length > 1 ? 'Q' + slot.quarters.join('–Q') : 'Q' + slot.quarters[0]);
+    meta.append('span').attr('class','d-meta-chip').text(`${displayCourse.ects} ECTS`);
+    if (effectiveCourse(slot)._filledElective) meta.append('span').attr('class','d-meta-chip').style('background','var(--col-recommended)').style('color','#fff').style('border','none').text('Elective pick');
+
+    const myConflicts = computeConflicts().filter(c => c.course === displayCourse.id || c.other === displayCourse.id);
+    if (myConflicts.length) {
+      const warn = body.append('div').attr('class','d-conflict-warning');
+      warn.append('h4').html(`⚠ ${myConflicts.length} conflict${myConflicts.length === 1 ? '' : 's'} detected`);
+      const ul = warn.append('ul');
+      myConflicts.forEach(c => {
+        const li = ul.append('li');
+        const otherId = c.course === displayCourse.id ? c.other : c.course;
+        const otherCourse = byId.get(otherId) || dsById.get(otherId);
+        if (c.type === 'incompatible') li.html(`<span class="conflict-type">Incompatible</span> with <code>${otherId}</code> — ${escapeHtml(otherCourse ? otherCourse.name : '(not in dataset)')}`);
+        else li.html(`<span class="conflict-type">Missing prerequisite</span>: requires <code>${otherId}</code> — ${escapeHtml(otherCourse ? otherCourse.name : '(not in dataset)')}`);
+      });
+    }
+    const out = SHARED.outgoing.get(lookupId) || [];
+    d3.group(out, d => d.type).forEach((list, type) => {
+      if (!list.length) return;
+      const sec = body.append('div').attr('class','d-panel-section');
+      const h = sec.append('h3');
+      h.append('span').attr('class','section-dot').style('background', DEP_META[type] ? DEP_META[type].color : 'var(--col-one-of)');
+      h.append('span').text(DEP_META[type] ? DEP_META[type].label : type);
+      const ul = sec.append('ul');
+      list.forEach(d => addDesktopListItem(ul, d.id));
+    });
+    const inc = (SHARED.incoming.get(lookupId) || []).filter(d => d.type === 'required');
+    if (inc.length) {
+      const sec = body.append('div').attr('class','d-panel-section');
+      const h = sec.append('h3');
+      h.append('span').attr('class','section-dot').style('background','var(--ink-soft)');
+      h.append('span').text('Unlocks');
+      const ul = sec.append('ul');
+      const seen = new Set();
+      inc.forEach(d => { if (seen.has(d.id)) return; seen.add(d.id); addDesktopListItem(ul, d.id); });
+    }
+    const actions = panel.append('div').attr('class','d-panel-actions');
+    actions.append('button').attr('class','d-btn').text('← Back').on('click', goDefault);
+    if (effectiveCourse(slot)._filledElective) actions.append('button').attr('class','d-btn').text('Unassign elective').on('click', () => { assignments.delete(slot.id); goDefault(); });
+  }
+
+  function renderDesktopSlotPicker(panel) {
+    const slot = byId.get(activeSlotId);
+    const head = panel.append('div').attr('class','d-panel-head');
+    head.append('div').attr('class','d-panel-mode-label').text('Choose elective');
+    head.append('h2').text(`Slot ${activeSlotId.replace(/^Elective/,'')}`);
+    head.append('div').attr('class','d-panel-sub').text(`Year ${slot.year}, Q${slot.quarters[0]} · Pick a course for this quarter. Conflict forecasts shown.`);
+    const body = panel.append('div').attr('class','d-panel-body');
+    const matching = SHARED.dsElectives.filter(c => c.quarter === slot.quarters[0]).sort((a,b) => a.id.localeCompare(b.id));
+    const assignedDS = new Set(assignments.values());
+    body.append('div').attr('class','d-pool-count').text(`${matching.length} compatible course${matching.length === 1 ? '' : 's'} for Q${slot.quarters[0]}`);
+    const list = body.append('div').attr('class','d-pool-list');
+    matching.forEach(c => renderPoolItem(list, c, { assigned: assignedDS.has(c.id), onClick: (course) => assign(slot.id, course.id) }));
+    if (!matching.length) body.append('div').style('color','var(--ink-faint)').style('font-style','italic').style('font-size','12px').style('margin-top','8px').text('No Data Science courses offered in this quarter.');
+    const actions = panel.append('div').attr('class','d-panel-actions');
+    actions.append('button').attr('class','d-btn').text('Cancel').on('click', goDefault);
+  }
+
+  function goCapstonePicker() {
+    mode = 'capstone';
+    const panel = d3.select('#d-panel').html('');
+    const head = panel.append('div').attr('class','d-panel-head');
+    head.append('div').attr('class','d-panel-mode-label').text('Choose capstone');
+    head.append('h2').text('Year 3 Capstone');
+    head.append('div').attr('class','d-panel-sub').text('Select one capstone specialization.');
+    const body = panel.append('div').attr('class','d-panel-body');
+    const list = body.append('div').attr('class','d-pool-list');
+    capstoneCourses.forEach(c => {
+      const m = depMetrics(c.id);
+      const item = list.append('div').attr('class','d-pool-item')
+        .on('click', () => { SHARED.setCapstone(c.id); renderDesktopCourses(); renderDesktopPanel(); renderDesktopSummary(); })
+        .on('mouseover', (event) => { tooltip.style('opacity',1).html(buildRichTooltip(c, { yearLabel: 'Year 3', quarterLabel: 'Q1', hint: 'Click to select as your capstone.' })); })
+        .on('mousemove', positionTooltip)
+        .on('mouseout', () => tooltip.style('opacity',0));
+      item.append('div').attr('class','pi-bar').style('background', color(c.learningLine));
+      const b = item.append('div').style('min-width','0');
+      b.append('div').attr('class','pi-code').text(c.id);
+      b.append('div').attr('class','pi-name').text(c.name);
+      const metrics = b.append('div').attr('class','pi-metrics');
+      if (m.required.length) metrics.append('span').attr('class','metric-chip req').html(`→ ${m.required.length} prereq${m.required.length === 1 ? '' : 's'}`);
+      const uniqU = new Set(m.unlocks.map(d => d.id));
+      if (uniqU.size) metrics.append('span').attr('class','metric-chip unlocks').html(`← unlocks ${uniqU.size}`);
+      item.append('div').attr('class','pi-meta').text(`${c.ects}E`);
+    });
+    panel.append('div').attr('class','d-panel-actions').append('button').attr('class','d-btn').text('Cancel').on('click', goDefault);
+  }
+
+  function goCourseFromDS(dsId) {
+    const ds = dsById.get(dsId); if (!ds) return;
+    mode = 'course'; activeSlotId = null; selectedCourseId = null;
+    clearOverlays(); renderDesktopCourses();
+    const panel = d3.select('#d-panel').html('');
+    const head = panel.append('div').attr('class','d-panel-head');
+    head.append('div').attr('class','d-panel-mode-label').text('Elective preview');
+    head.append('div').attr('class','d-panel-code').text(ds.id);
+    head.append('h2').attr('class','d-panel-title').style('margin','2px 0 0').text(ds.name);
+    const body = panel.append('div').attr('class','d-panel-body');
+    const meta = body.append('div').attr('class','d-panel-meta');
+    meta.append('span').attr('class','d-meta-chip line').style('background', color(ds.learningLine)).text(ds.learningLine);
+    meta.append('span').attr('class','d-meta-chip').text(`Quarter ${ds.quarter}`);
+    meta.append('span').attr('class','d-meta-chip').text(`${ds.ects} ECTS`);
+    meta.append('span').attr('class','d-meta-chip').text('DS elective');
+    const out = SHARED.outgoing.get(ds.id) || [];
+    d3.group(out, d => d.type).forEach((list, type) => {
+      if (!list.length) return;
+      const sec = body.append('div').attr('class','d-panel-section');
+      const h = sec.append('h3');
+      h.append('span').attr('class','section-dot').style('background', DEP_META[type] ? DEP_META[type].color : '#888');
+      h.append('span').text(DEP_META[type] ? DEP_META[type].label : type);
+      const ul = sec.append('ul');
+      list.forEach(d => addDesktopListItem(ul, d.id));
+    });
+    const inc = (SHARED.incoming.get(ds.id) || []).filter(d => d.type === 'required');
+    if (inc.length) {
+      const sec = body.append('div').attr('class','d-panel-section');
+      const h = sec.append('h3');
+      h.append('span').attr('class','section-dot').style('background','var(--ink-soft)');
+      h.append('span').text('Unlocks');
+      const ul = sec.append('ul');
+      const seen = new Set();
+      inc.forEach(d => { if (seen.has(d.id)) return; seen.add(d.id); addDesktopListItem(ul, d.id); });
+    }
+    panel.append('div').attr('class','d-panel-actions').append('button').attr('class','d-btn').text('← Back to pool').on('click', goDefault);
+  }
+
+  function addDesktopListItem(ul, courseId) {
+    const li = ul.append('li');
+    const grid = byId.get(courseId), ds = dsById.get(courseId);
+    if (grid) {
+      li.append('span').attr('class','li-code').text(grid.id);
+      li.append('span').attr('class','li-name').text(grid.name);
+      li.on('click', () => goCourse(grid.id)).on('mouseover', () => { tooltip.style('opacity',1).html(buildRichTooltip(grid, { yearLabel: `Year ${grid.year}`, quarterLabel: grid.quarters && grid.quarters.length > 1 ? 'Q' + grid.quarters.join('–Q') : (grid.quarters ? 'Q' + grid.quarters[0] : ''), hint: 'Click to focus on this course.' })); }).on('mousemove', positionTooltip).on('mouseout', () => tooltip.style('opacity',0));
+    } else if (ds) {
+      li.append('span').attr('class','li-code').text(ds.id);
+      li.append('span').attr('class','li-name').text(ds.name + ' · DS elective');
+      li.on('click', () => goCourseFromDS(ds.id)).on('mouseover', () => { tooltip.style('opacity',1).html(buildRichTooltip(ds, { yearLabel: 'Elective', quarterLabel: `Q${ds.quarter}`, hint: 'Click to view details.' })); }).on('mousemove', positionTooltip).on('mouseout', () => tooltip.style('opacity',0));
+    } else {
+      li.classed('absent', true);
+      li.append('span').attr('class','li-code').text(courseId);
+      li.append('span').attr('class','li-name').text('external');
+    }
+  }
+
+  // EXPLORER
+  function dExplorerFilter(c) {
+    const { filterYear, filterQuarter, filterLine, search, electivesOnly } = explorerState;
+    if (filterYear !== 'all') { if (filterYear === 'ds') { if (!c.isDS) return false; } else { if (c.isDS || c.year !== filterYear) return false; } }
+    if (filterQuarter !== 'all') { if (!courseQuarters(c).includes(filterQuarter)) return false; }
+    if (electivesOnly && !c.isDS) return false;
+    if (filterLine !== 'all') { if (c.learningLine !== filterLine) return false; }
+    if (search.trim()) { const q = search.toLowerCase(); if (!c.id.toLowerCase().includes(q) && !c.name.toLowerCase().includes(q)) return false; }
+    return true;
+  }
+
+  function renderDesktopExplorerFilters() {
+    const yearRow = d3.select('#d-filter-year').html('');
+    [{ k:'all',l:'All' },{ k:1,l:'Y1' },{ k:2,l:'Y2' },{ k:3,l:'Y3' }].forEach(({k,l}) => {
+      yearRow.append('div').attr('class','d-pool-chip' + (explorerState.filterYear === k ? ' active' : '')).text(l).on('click', () => { explorerState.filterYear = k; renderDesktopExplorer(); });
+    });
+    const qRow = d3.select('#d-filter-quarter').html('');
+    [{ k:'all',l:'All' },{ k:1,l:'Q1' },{ k:2,l:'Q2' },{ k:3,l:'Q3' },{ k:4,l:'Q4' }].forEach(({k,l}) => {
+      qRow.append('div').attr('class','d-pool-chip' + (explorerState.filterQuarter === k ? ' active' : '')).text(l).on('click', () => { explorerState.filterQuarter = k; renderDesktopExplorer(); });
+    });
+    const typeRow = d3.select('#d-filter-type').html('');
+    [{ k:false,l:'All' },{ k:true,l:'Electives' }].forEach(({k,l}) => {
+      typeRow.append('div').attr('class','d-pool-chip' + (explorerState.electivesOnly === k ? ' active' : '')).text(l).on('click', () => { explorerState.electivesOnly = k; renderDesktopExplorer(); });
+    });
+    const lineRow = d3.select('#d-filter-line').html('');
+    lineRow.append('div').attr('class','d-pool-chip' + (explorerState.filterLine === 'all' ? ' active' : '')).text('All').on('click', () => { explorerState.filterLine = 'all'; renderDesktopExplorer(); });
+    sortedLines.filter(l => l !== 'External').forEach(line => {
+      lineRow.append('div').attr('class','d-pool-chip' + (explorerState.filterLine === line ? ' active' : '')).text(line).on('click', () => { explorerState.filterLine = line; renderDesktopExplorer(); });
+    });
+    const si = document.getElementById('d-explorer-search');
+    if (si) { si.value = explorerState.search; si.oninput = (e) => { explorerState.search = e.target.value; renderDesktopExplorer(); }; }
+  }
+
+  function renderDesktopExplorerList() {
+    const filtered = explorerCourses.filter(dExplorerFilter).sort((a,b) => {
+      if (!!a.isDS !== !!b.isDS) return a.isDS ? 1 : -1;
+      if (!a.isDS) { if (a.year !== b.year) return a.year - b.year; const aq = courseQuarters(a)[0]||0, bq = courseQuarters(b)[0]||0; if (aq !== bq) return aq-bq; }
+      else if (a.quarter !== b.quarter) return a.quarter - b.quarter;
+      return a.id.localeCompare(b.id);
+    });
+    document.getElementById('d-explorer-count').textContent = `${filtered.length} course${filtered.length === 1 ? '' : 's'}`;
+    const list = d3.select('#d-explorer-list').html('');
+    filtered.forEach(c => {
+      const m = depMetrics(c.id);
+      const uniqUnlocks = new Set(m.unlocks.map(d => d.id));
+      const item = list.append('div').attr('class','d-pool-item' + (explorerState.selected === c.id ? ' selected' : '')).on('click', () => { explorerState.selected = c.id; renderDesktopExplorer(); });
+      item.append('div').attr('class','pi-bar').style('background', color(c.learningLine));
+      const body = item.append('div').style('min-width','0');
+      body.append('div').attr('class','pi-code').text(c.id);
+      body.append('div').attr('class','pi-name').text(c.name);
+      const metrics = body.append('div').attr('class','pi-metrics');
+      if (m.required.length) metrics.append('span').attr('class','metric-chip req').html(`→ ${m.required.length}`);
+      if (uniqUnlocks.size) metrics.append('span').attr('class','metric-chip unlocks').html(`← ${uniqUnlocks.size}`);
+      if (m.incompatible.length) metrics.append('span').attr('class','metric-chip conflict').html(`⊘ ${m.incompatible.length}`);
+      item.append('div').attr('class','pi-meta').text(`${c.isDS ? 'Elective' : yearLabel(c)} · ${quarterLabel(c)}`);
+    });
+  }
+
+  function renderDesktopExplorerMain() {
+    const host = document.getElementById('d-explorer-main');
+    host.innerHTML = '';
+    if (!explorerState.selected) { host.innerHTML = `<div class="d-explorer-empty"><div><div class="hint-icon">↶</div><div>Select a course from the list on the left<br>to explore its prerequisite chain.</div></div></div>`; return; }
+    const sel = explorerCourses.find(c => c.id === explorerState.selected);
+    if (!sel) { explorerState.selected = null; renderDesktopExplorerMain(); return; }
+    const reqOut = (SHARED.outgoing.get(sel.id) || []).filter(d => d.type === 'required');
+    const reqIn  = (SHARED.incoming.get(sel.id) || []).filter(d => d.type === 'required');
+    const seenInc = new Set(), incompatibles = [];
+    (SHARED.outgoing.get(sel.id) || []).filter(d => d.type === 'incompatible').forEach(d => { if (!seenInc.has(d.id)) { seenInc.add(d.id); incompatibles.push(d.id); } });
+    (SHARED.incoming.get(sel.id) || []).filter(d => d.type === 'incompatible').forEach(d => { if (!seenInc.has(d.id)) { seenInc.add(d.id); incompatibles.push(d.id); } });
+    const cardHtml = (id) => {
+      const c = resolveCourse(id);
+      if (!c) return `<div class="d-chain-card absent"><div class="cc-code">${escapeHtml(id)}</div><div class="cc-name">&nbsp;</div></div>`;
+      const meta = c.isDS ? `DS · ${quarterLabel(c)}` : `${yearLabel(c)} · ${quarterLabel(c)}`;
+      return `<div class="d-chain-card" data-id="${escapeHtml(id)}" style="--card-color:${color(c.learningLine)}"><div class="cc-code">${escapeHtml(c.id)} · ${escapeHtml(meta)}</div><div class="cc-name">${escapeHtml(c.name)}</div><div class="cc-line">${escapeHtml(c.learningLine)}</div></div>`;
+    };
+    host.innerHTML = `<div class="d-chain-view"><div class="d-chain-col"><div class="d-chain-col-head">Required prerequisites</div><div class="d-chain-cards">${reqOut.length ? reqOut.map(d => cardHtml(d.id)).join('') : '<div class="d-chain-empty">No required prerequisites.</div>'}</div></div><div class="d-chain-arrow">›</div><div class="d-chain-col center"><div class="d-chain-col-head">Selected course</div><div class="d-chain-cards"><div class="d-chain-center-card" style="--card-color:${color(sel.learningLine)}"><div class="cc-code">${escapeHtml(sel.id)}</div><div class="cc-name">${escapeHtml(sel.name)}</div><div class="cc-meta">${escapeHtml(sel.learningLine)} · ${yearLabel(sel)} · ${quarterLabel(sel)} · ${sel.ects} ECTS</div></div></div></div><div class="d-chain-arrow">›</div><div class="d-chain-col"><div class="d-chain-col-head">Unlocks (required by)</div><div class="d-chain-cards">${reqIn.length ? [...new Set(reqIn.map(d => d.id))].map(id => cardHtml(id)).join('') : '<div class="d-chain-empty">No course requires this one.</div>'}</div></div></div><div class="d-incompat-block"><h3><span class="d-legend-incompat" style="width:13px;height:13px;display:inline-block;flex-shrink:0"></span>Incompatible with</h3><div class="d-incompat-sub">Courses you cannot combine with <b>${escapeHtml(sel.id)}</b>.</div>${incompatibles.length ? `<div class="d-incompat-list">${incompatibles.map(id => cardHtml(id)).join('')}</div>` : '<div class="d-incompat-empty">No incompatibilities recorded.</div>'}</div>`;
+    host.querySelectorAll('.d-chain-card[data-id]').forEach(el => {
+      el.addEventListener('click', () => { const id = el.getAttribute('data-id'); if (explorerCourses.some(c => c.id === id)) { explorerState.selected = id; renderDesktopExplorer(); } });
+    });
+  }
+
+  function renderDesktopExplorer() { renderDesktopExplorerFilters(); renderDesktopExplorerList(); renderDesktopExplorerMain(); }
+
+  // EXPOSE RE-RENDER for mobile → desktop sync
+  DESKTOP_RENDER = () => { renderDesktopCourses(); renderDesktopPanel(); renderDesktopSummary(); };
+
+  // INITIAL RENDER
+  renderDesktopCourses();
+  renderDesktopPanel();
+  renderDesktopSummary();
+  renderDesktopExplorer();
+}
+</script>
+</body>
+</html>

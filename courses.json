@@ -1,0 +1,436 @@
+[
+  {
+    "id": "2WBB0",
+    "name": "Calculus variant 2",
+    "year": 1,
+    "quarters": [
+      1
+    ],
+    "ects": 5.0,
+    "level": 1,
+    "learningLine": "Foundations",
+    "track": "MainProgram"
+  },
+  {
+    "id": "2IP90",
+    "name": "Programming",
+    "year": 1,
+    "quarters": [
+      1
+    ],
+    "ects": 5.0,
+    "level": 1,
+    "learningLine": "Software Development",
+    "track": "MainProgram"
+  },
+  {
+    "id": "2IT60",
+    "name": "Logic and Set Theory",
+    "year": 1,
+    "quarters": [
+      1
+    ],
+    "ects": 5.0,
+    "level": 1,
+    "learningLine": "Algorithms & Theory of Computing",
+    "track": "MainProgram"
+  },
+  {
+    "id": "2DRR00",
+    "name": "Linear Algebra + Applications",
+    "year": 1,
+    "quarters": [
+      2
+    ],
+    "ects": 5.0,
+    "level": 1,
+    "learningLine": "Foundations",
+    "track": "MainProgram"
+  },
+  {
+    "id": "2IT80",
+    "name": "Discrete Structures",
+    "year": 1,
+    "quarters": [
+      2
+    ],
+    "ects": 5.0,
+    "level": 1,
+    "learningLine": "Algorithms & Theory of Computing",
+    "track": "MainProgram"
+  },
+  {
+    "id": "2IAB1",
+    "name": "Foundations of Data Analytics",
+    "year": 1,
+    "quarters": [
+      2
+    ],
+    "ects": 5.0,
+    "level": 1,
+    "learningLine": "Foundations",
+    "track": "MainProgram"
+  },
+  {
+    "id": "2DRR10",
+    "name": "Probability and Statistics for CS",
+    "year": 1,
+    "quarters": [
+      3
+    ],
+    "ects": 5.0,
+    "level": 1,
+    "learningLine": "Foundations",
+    "track": "MainProgram"
+  },
+  {
+    "id": "2IL50",
+    "name": "Data Structures",
+    "year": 1,
+    "quarters": [
+      3
+    ],
+    "ects": 5.0,
+    "level": 1,
+    "learningLine": "Algorithms & Theory of Computing",
+    "track": "MainProgram"
+  },
+  {
+    "id": "2IC30",
+    "name": "Computer Systems",
+    "year": 1,
+    "quarters": [
+      3
+    ],
+    "ects": 5.0,
+    "level": 1,
+    "learningLine": "Systems",
+    "track": "MainProgram"
+  },
+  {
+    "id": "2IRR00",
+    "name": "Software Design",
+    "year": 1,
+    "quarters": [
+      4
+    ],
+    "ects": 5.0,
+    "level": 1,
+    "learningLine": "Software Development",
+    "track": "MainProgram"
+  },
+  {
+    "id": "2IRR10",
+    "name": "CBL Autonomous Systems Twinning",
+    "year": 1,
+    "quarters": [
+      4
+    ],
+    "ects": 5.0,
+    "level": 1,
+    "learningLine": "Software Development",
+    "track": "MainProgram"
+  },
+  {
+    "id": "0LVX10",
+    "name": "ITEC Engineering Ethics",
+    "year": 1,
+    "quarters": [
+      4
+    ],
+    "ects": 5.0,
+    "level": 1,
+    "learningLine": "External",
+    "track": "MainProgram"
+  },
+  {
+    "id": "2IX20",
+    "name": "Software Specification",
+    "year": 2,
+    "quarters": [
+      1
+    ],
+    "ects": 5.0,
+    "level": 2,
+    "learningLine": "Software Development",
+    "track": "MainProgram"
+  },
+  {
+    "id": "2IRR20",
+    "name": "Networks",
+    "year": 2,
+    "quarters": [
+      1
+    ],
+    "ects": 5.0,
+    "level": 2,
+    "learningLine": "Systems",
+    "track": "MainProgram"
+  },
+  {
+    "id": "2IRR90",
+    "name": "Automata and Formal Languages",
+    "year": 2,
+    "quarters": [
+      2
+    ],
+    "ects": 5.0,
+    "level": 2,
+    "learningLine": "Algorithms & Theory of Computing",
+    "track": "MainProgram"
+  },
+  {
+    "id": "2ID50",
+    "name": "Datamodelling and Databases",
+    "year": 2,
+    "quarters": [
+      2
+    ],
+    "ects": 5.0,
+    "level": 2,
+    "learningLine": "Systems",
+    "track": "MainProgram"
+  },
+  {
+    "id": "2ILC0",
+    "name": "Algorithms",
+    "year": 2,
+    "quarters": [
+      3
+    ],
+    "ects": 5.0,
+    "level": 2,
+    "learningLine": "Algorithms & Theory of Computing",
+    "track": "MainProgram"
+  },
+  {
+    "id": "2IRR50",
+    "name": "Statistics and Machine Learning",
+    "year": 2,
+    "quarters": [
+      4
+    ],
+    "ects": 5.0,
+    "level": 2,
+    "learningLine": "Foundations",
+    "track": "MainProgram"
+  },
+  {
+    "id": "4CBLW00-BCS",
+    "name": "Multidisciplinary CBL",
+    "year": 2,
+    "quarters": [
+      4
+    ],
+    "ects": 5.0,
+    "level": 2,
+    "learningLine": "External",
+    "track": "MainProgram"
+  },
+  {
+    "id": "2IRR40",
+    "name": "Security",
+    "year": 2,
+    "quarters": [
+      4
+    ],
+    "ects": 5.0,
+    "level": 2,
+    "learningLine": "Systems",
+    "track": "MainProgram"
+  },
+  {
+    "id": "2INC0",
+    "name": "Operating Systems",
+    "year": 2,
+    "quarters": [
+      3
+    ],
+    "ects": 5.0,
+    "level": 2,
+    "learningLine": "Systems",
+    "track": "MainProgram"
+  },
+  {
+    "id": "2IRR30",
+    "name": "Software Engineering Project",
+    "year": 3,
+    "quarters": [
+      1,
+      2
+    ],
+    "ects": 10.0,
+    "level": 3,
+    "learningLine": "Software Development",
+    "track": "MainProgram"
+  },
+  {
+    "id": "2ICS00",
+    "name": "Bachelor Final Project BCS",
+    "year": 3,
+    "quarters": [
+      3,
+      4
+    ],
+    "ects": 10.0,
+    "level": 3,
+    "learningLine": "External",
+    "track": "MainProgram"
+  },
+  {
+    "id": "2IRR60",
+    "name": "Capstone Heuristic Algorithms",
+    "year": 3,
+    "quarters": [
+      1
+    ],
+    "ects": 5.0,
+    "level": 3,
+    "learningLine": "Algorithms & Theory of Computing",
+    "track": "MainProgram"
+  },
+  {
+    "id": "2IRR70",
+    "name": "Capstone Systems Integration",
+    "year": 3,
+    "quarters": [
+      1
+    ],
+    "ects": 5.0,
+    "level": 3,
+    "learningLine": "Systems",
+    "track": "MainProgram"
+  },
+  {
+    "id": "2IRR80",
+    "name": "Capstone Software Development",
+    "year": 3,
+    "quarters": [
+      1
+    ],
+    "ects": 5.0,
+    "level": 3,
+    "learningLine": "Software Development",
+    "track": "MainProgram"
+  },
+  {
+    "id": "0LVX20",
+    "name": "ITEC Engineering for Society",
+    "year": 3,
+    "quarters": [
+      3
+    ],
+    "ects": 5.0,
+    "level": 3,
+    "learningLine": "External",
+    "track": "MainProgram"
+  },
+  {
+    "id": "ElectiveY2Q1",
+    "name": "Elective",
+    "year": 2,
+    "quarters": [
+      1
+    ],
+    "ects": 5.0,
+    "level": 2,
+    "learningLine": "External",
+    "track": "MainProgram"
+  },
+  {
+    "id": "ElectiveY2Q2",
+    "name": "Elective",
+    "year": 2,
+    "quarters": [
+      2
+    ],
+    "ects": 5.0,
+    "level": 2,
+    "learningLine": "External",
+    "track": "MainProgram"
+  },
+  {
+    "id": "ElectiveY2Q3",
+    "name": "Elective",
+    "year": 2,
+    "quarters": [
+      3
+    ],
+    "ects": 5.0,
+    "level": 2,
+    "learningLine": "External",
+    "track": "MainProgram"
+  },
+  {
+    "id": "ElectiveY3Q1",
+    "name": "Elective",
+    "year": 3,
+    "quarters": [
+      1
+    ],
+    "ects": 5.0,
+    "level": 3,
+    "learningLine": "External",
+    "track": "MainProgram"
+  },
+  {
+    "id": "ElectiveY3Q2a",
+    "name": "Elective",
+    "year": 3,
+    "quarters": [
+      2
+    ],
+    "ects": 5.0,
+    "level": 3,
+    "learningLine": "External",
+    "track": "MainProgram"
+  },
+  {
+    "id": "ElectiveY3Q2b",
+    "name": "Elective",
+    "year": 3,
+    "quarters": [
+      2
+    ],
+    "ects": 5.0,
+    "level": 3,
+    "learningLine": "External",
+    "track": "MainProgram"
+  },
+  {
+    "id": "ElectiveY3Q3",
+    "name": "Elective",
+    "year": 3,
+    "quarters": [
+      3
+    ],
+    "ects": 5.0,
+    "level": 3,
+    "learningLine": "External",
+    "track": "MainProgram"
+  },
+  {
+    "id": "ElectiveY3Q4a",
+    "name": "Elective",
+    "year": 3,
+    "quarters": [
+      4
+    ],
+    "ects": 5.0,
+    "level": 3,
+    "learningLine": "External",
+    "track": "MainProgram"
+  },
+  {
+    "id": "ElectiveY3Q4b",
+    "name": "Elective",
+    "year": 3,
+    "quarters": [
+      4
+    ],
+    "ects": 5.0,
+    "level": 3,
+    "learningLine": "External",
+    "track": "MainProgram"
+  }
+]

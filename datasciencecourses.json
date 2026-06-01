@@ -1,0 +1,23 @@
+[
+    {"CourseCode": "JBI010", "CourseName": "Programming", "Year": -1, "Quarter": 1, "ECTS": 5, "LearningLine": "Software Development"},
+    {"CourseCode": "JBL125", "CourseName": "Law and Data Science", "Year": -1, "Quarter": 1, "ECTS": 5, "LearningLine": "Foundations"},
+    {"CourseCode": "JBM230", "CourseName": "Data Acquisition Methods", "Year": -1, "Quarter": 2, "ECTS": 5, "LearningLine": "Systems"},
+    {"CourseCode": "JBI026", "CourseName": "Discrete Mathematics", "Year": -1, "Quarter": 2, "ECTS": 5, "LearningLine": "Algorithms & Theory of Computing"},
+    {"CourseCode": "JBC000", "CourseName": "Cognitive Science and AI", "Year": -1, "Quarter": 3, "ECTS": 5, "LearningLine": "Systems"},
+    {"CourseCode": "JBG000", "CourseName": "Data Science Ethics", "Year": -1, "Quarter": 3, "ECTS": 5, "LearningLine": "Software Development"},
+    {"CourseCode": "JBG030", "CourseName": "DBL Data Challenge", "Year": -1, "Quarter": 4, "ECTS": 5, "LearningLine": "Systems"},
+    {"CourseCode": "JBM015", "CourseName": "Data Statistics", "Year": -1, "Quarter": 4, "ECTS": 5, "LearningLine": "Foundations"},
+    {"CourseCode": "JBM075", "CourseName": "Linear Algebra for Data Science", "Year": -1, "Quarter": 4, "ECTS": 5, "LearningLine": "Software Development"},
+    {"CourseCode": "JBM050", "CourseName": "Statistical computing", "Year": -1, "Quarter": 1, "ECTS": 5, "LearningLine": "Algorithms & Theory of Computing"},
+    {"CourseCode": "JBI030", "CourseName": "Data Mining", "Year": -1, "Quarter": 1, "ECTS": 5, "LearningLine": "Foundations"},
+    {"CourseCode": "JBM045", "CourseName": "Econometrics for Data Science", "Year": -1, "Quarter": 2, "ECTS": 5, "LearningLine": "Systems"},
+    {"CourseCode": "JBI100", "CourseName": "Visualization", "Year": -1, "Quarter": 2, "ECTS": 5, "LearningLine": "Algorithms & Theory of Computing"},
+    {"CourseCode": "JBG040", "CourseName": "Advanced Data Challenge", "Year": -1, "Quarter": 3, "ECTS": 5, "LearningLine": "Software Development"},
+    {"CourseCode": "JBI050", "CourseName": "Data Management for Data Analytics", "Year": -1, "Quarter": 3, "ECTS": 5, "LearningLine": "Software Development"},
+    {"CourseCode": "JBM025", "CourseName": "Data Science Research Methods", "Year": -1, "Quarter": 4, "ECTS": 5, "LearningLine": "Algorithms & Theory of Computing"},
+    {"CourseCode": "JBE150", "CourseName": "Data-Driven Business Creation", "Year": -1, "Quarter": 4, "ECTS": 5, "LearningLine": "Systems"},
+    {"CourseCode": "JBG060", "CourseName": "Capstone Data Challenge", "Year": -1, "Quarter": 1, "ECTS": 5, "LearningLine": "Foundations"},
+    {"CourseCode": "JBL110", "CourseName": "Innovation and Regulation", "Year": -1, "Quarter": 1, "ECTS": 5, "LearningLine": "Systems"},
+    {"CourseCode": "JBE140", "CourseName": "Business Insights and Networks", "Year": -1, "Quarter": 2, "ECTS": 5, "LearningLine": "Software Development"},
+    {"CourseCode": "JBC090", "CourseName": "Language and AI", "Year": -1, "Quarter": 2, "ECTS": 5, "LearningLine": "Foundations"}
+]
